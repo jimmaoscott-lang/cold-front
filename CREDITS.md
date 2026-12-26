@@ -3,13 +3,24 @@
 | Item | Source | Permission |
 |---|---|---|
 | Game engine | Godot 4.7.2 | Free, MIT license |
-| Voices (narrator, radar controller, co-pilot) | Kokoro 82M, computer-generated voices | Free, Apache 2.0 license. No real person is imitated |
+| Voices | Kokoro 82M, computer-generated voices | Free, Apache 2.0 license. No real person is imitated |
 | Lettering | Barlow Condensed | Free, SIL Open Font License |
-| Plane, cockpit, Berlin buildings, terminal, trucks | Made for this project | No outside license |
-| Clouds, textures, engine and weather sounds | Made for this project | No outside license |
+| Country and state outlines | Natural Earth | Public domain |
+| Berlin borough outlines | Amt für Statistik Berlin-Brandenburg, via github.com/m-hoerz/berlin-shapes | CC BY 3.0 DE. Changed: grouped into 1948 sectors |
+| Planes, cockpit, buildings, people, cargo, briefing room | Made for this project | No outside license |
+| Music, sound effects, skies and textures | Made for this project | No outside license |
 
 ## Accuracy notes
-- The radar dialogue is written for the game. It is not a transcript.
-- The city, terminal and cockpit are based on the real ones but simplified.
-- November 1948 fog, the C-54's 10-ton load and the one-try landing rule are based on the real airlift.
+- All spoken lines are written for the game. They are not real quotations.
+- Maps are built from modern borders grouped to match 1948. Small border details differ, and the split of Baden-Württemberg between the American and French zones is approximate.
+- The map of NATO shows modern country borders, except that Germany is split.
+- The street, bakery and hospital are invented. The city and airfields are simplified.
+- In the game, one crew flies the July candy drop and the November fog landing. Gail Halvorsen started the real candy drops in July 1948.
+- "Three choices" simplifies the options Truman's advisors discussed.
 - No recording of President Truman is included yet.
+
+## Sources for the facts
+- Blockade dates, tonnage and flights: https://history.blog.gov.uk/2018/06/18/coal-calories-and-candy-bombers-the-berlin-airlift-1948-9/
+- Air corridors, 20 miles wide, agreed in 1945: https://www.pbs.org/wgbh/americanexperience/features/airlift-berlin/ and https://history.state.gov/milestones/1945-1952/berlin-airlift
+- Fighter harassment: https://airandspace.si.edu/stories/editorial/supplying-city-air-berlin-airlift
+- Candy drops: https://www.jbcharleston.jb.mil/News/Article/4527911/operation-vittles-the-legacy-of-the-berlin-airlift/

@@ -10,6 +10,7 @@ void vertex(){
 	float halo=1.0+min(d*fog_dens*2.2,3.0);
 	vis=exp(-pow(d*fog_dens*0.62,1.35));
 	if(seq>0.0){ float ph=fract(TIME*1.7+seq); vis*=smoothstep(0.90,1.0,ph)*3.0; }
+	vis*=mix(1.0,0.45,day);
 	float s=max(size*halo, d*0.0065);
 	vec2 off=q*s; if(mirror>0.5){ off=q*vec2(s*0.55,s*2.6+d*0.02); vis*=0.42; }
 	vp.xy+=off; POSITION=PROJECTION_MATRIX*vp;

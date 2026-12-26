@@ -36,3 +36,23 @@ flash={
 "type": "float",
 "value": 0.0
 }
+day={
+"type": "float",
+"value": 0.0
+}
+lit={
+"type": "float",
+"value": 0.2
+}
+sun_dir={
+"type": "vec3",
+"value": Vector3(0.5, 0.4, -0.7)
+}
+sun_col={
+"type": "color",
+"value": Color(1, 0.8, 0.55, 1)
+}
+sky_mul={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}

@@ -12,5 +12,6 @@ void fragment(){
 	} else if(k<0.37){ c=vec3(0.10,0.115,0.14)*(0.7+0.5*n.g); }
 	else if(k<0.62){ float l=exp(-pow((fract(u.x*2.0)-0.5)*5.0,2.0))*exp(-pow((u.y-0.6)*3.0,2.0)); c=vec3(0.42,0.31,0.19)*(0.35+l*1.6)*(0.7+0.5*n.g); }
 	else { vec2 g=fract(u*vec2(5.0,3.0)); vec2 id=floor(u*vec2(5.0,3.0)); float w=step(0.25,g.x)*step(g.x,0.75)*step(0.2,g.y)*step(g.y,0.8); c=vec3(0.17,0.17,0.165)*(0.7+0.5*n.g); c=mix(c,hash(id+7.0)>0.62?vec3(0.95,0.66,0.34):vec3(0.03,0.035,0.045),w); }
+	c=mix(c*mix(vec3(1.0),sky_mul,0.5),vec3(0.42,0.38,0.31)*(0.7+0.5*n.g)*(0.55+0.5*sky_mul),day*0.8);
 	ALBEDO=with_fog(c,wp,CAMERA_POSITION_WORLD);
 }

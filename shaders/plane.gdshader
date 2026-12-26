@@ -8,11 +8,17 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D star : source_color, filter_linear_mipmap;
 uniform vec3 moon = vec3(0.52,0.42,-0.744);
 uniform float ground = 0.0;
+uniform vec4 key : source_color = vec4(0.63,0.68,0.75,1.0);
+uniform float door = 0.0;
+uniform float expo = 1.0;
 varying vec3 op; varying vec3 wn; varying vec3 wp; varying vec3 on;
 void vertex(){ op=VERTEX; on=NORMAL; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
-vec3 sk(vec3 d,float l){ vec2 u=vec2(atan(d.x,-d.z)/6.2831853,0.5-asin(clamp(d.y,-1.0,1.0))/3.14159265); vec3 c=textureLod(sky,u,l).rgb; float m=dot(c,vec3(0.3,0.55,0.15)); return mix(vec3(m),c,0.6)*(0.22+m*1.35)*1.2; }
+vec3 sk(vec3 d,float l){ vec2 u=vec2(atan(d.x,-d.z)/6.2831853,0.5-asin(clamp(d.y,-1.0,1.0))/3.14159265); vec3 c=textureLod(sky,u,l).rgb; c*=expo; float m=dot(c,vec3(0.3,0.55,0.15)); return mix(vec3(m),c,0.6)*(0.22+m*1.35)*1.2; }
 void fragment(){
 	vec3 V=normalize(CAMERA_POSITION_WORLD-wp); vec3 n=normalize(wn); if(dot(n,V)<0.0) n=-n;
+	if(door>0.5 && op.x<0.0 && op.z>2.9 && op.z<5.5 && op.y>-0.78 && op.y<1.02) discard;
+	if(!FRONT_FACING && door>0.5){ float rib=smoothstep(0.42,0.5,abs(fract(op.z*1.6)-0.5)); ALBEDO=mix(vec3(0.34,0.25,0.13),vec3(0.15,0.11,0.06),rib)*(0.55+0.6*smoothstep(-1.2,1.2,op.y))*exp(-abs(op.z-4.2)*0.16); }
+	else {
 	bool fus=abs(op.x)<1.75 && abs(on.x)+abs(on.y)>0.3; vec3 col;
 	vec2 pq = abs(op.x)>1.75 ? vec2(op.x,op.z) : vec2(op.z,atan(op.y,op.x)*1.6);
 	vec2 cell=vec2(1.15,0.82); vec2 g=abs(fract(pq/cell)-0.5)*cell; float dd=length(CAMERA_POSITION_WORLD-wp); float w=0.012+dd*0.0006;
@@ -22,7 +28,7 @@ void fragment(){
 	n=normalize(n+(vec3(pv,fract(pv*7.0),fract(pv*13.0))-0.5)*0.035+(nf.rgb-0.5)*0.05);
 	vec3 R=reflect(-V,n); float nm=max(dot(n,moon),0.0);
 	vec3 metal=sk(R,3.2)*0.72+sk(R,6.0)*0.25; float sp=pow(max(dot(R,moon),0.0),60.0);
-	col=metal*vec3(0.92,0.95,1.0)*(0.72+0.25*pv+0.25*ns.g)+vec3(0.36,0.42,0.52)*nm*0.42+vec3(1.0,1.02,1.08)*sp*0.9+vec3(0.012,0.016,0.025);
+	col=metal*vec3(0.92,0.95,1.0)*(0.72+0.25*pv+0.25*ns.g)+key.rgb*key.rgb*nm*0.42+vec3(1.0,1.02,1.08)*sp*0.9+vec3(0.012,0.016,0.025);
 	col*=1.0-0.55*line; col*=0.82+0.3*nf.g;
 	// oil and exhaust streaks behind the engines
 	float ex=max(exp(-pow((abs(op.x)-4.75)/0.42,2.0)),exp(-pow((abs(op.x)-9.6)/0.42,2.0)))*smoothstep(-4.0,1.5,op.z)*(1.0-smoothstep(1.5,5.0,op.z)); col*=1.0-0.55*ex*nf.b*1.4;
@@ -39,4 +45,5 @@ void fragment(){
 	if(COLOR.g>0.5) col=vec3(0.02)+metal*0.12;
 	if(ground>0.5){ float d=length(wp-CAMERA_POSITION_WORLD); col=mix(col*0.9+vec3(0.05),fog_col.rgb,1.0-exp(-d*fog_dens)); }
 	ALBEDO=col;
+	}
 }

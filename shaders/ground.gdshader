@@ -36,8 +36,9 @@ void fragment(){
 	}
 	vec3 V=normalize(cam-wp); float fr=0.03+0.97*pow(1.0-max(V.y,0.0),5.0);
 	vec3 nrm=normalize(vec3((c.g-0.5)*0.10*(1.0-wet),1.0,(c.b-0.5)*0.10*(1.0-wet)));
-	vec3 col=alb*vec3(0.62,0.74,0.95)*0.72*mix(1.0,0.62,wet);
+	vec3 col=alb*vec3(0.62,0.74,0.95)*0.72*sky_mul*mix(1.0,0.62,wet);
 	col+=alb*vec3(1.0,0.93,0.8)*beam(wp,cam,light_dir)*2.6;
+	col+=alb*sun_col.rgb*day*1.7*max(sun_dir.y,0.0)*(0.75+0.5*a.g); wet*=1.0-0.75*day;
 	vec3 R=reflect(-V,nrm);
 	col=mix(col,fog_tint(normalize(vec3(R.x,abs(R.y)+0.05,R.z)),cam)*1.05,clamp(fr*(0.2+0.8*smoothstep(0.35,1.0,wet)),0.0,0.85));
 	col+=alb*vec3(0.8,0.9,1.0)*flash*0.5;

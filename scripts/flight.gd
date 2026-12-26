@@ -11,7 +11,7 @@ const EYE := 5.2               # pilot's eye height above the wheels
 const MAX_SIDE := 21.0         # farther off center than this at the runway = go around
 const WIND := 1.0              # 0 = calm, 1 = normal, 2 = hard
 
-const LINES := {
+var LINES := {
 	"n1": ["", "Berlin. November 1948. The Soviets have cut every road and rail line into the western half of the city."],
 	"n2": ["", "Two million people are living on what you can carry."],
 	"c1": ["Co-pilot", "Ten tons of coal in the back. Let's get it down in one piece."],
@@ -54,6 +54,11 @@ var fps_n := 0
 var pad := Vector2.ZERO
 var sound_on := true
 var demo := false
+var fade_to := 0.0
+var res_min := 0.45
+var trees_node: Node3D
+var rain_node: Node3D
+var lamp_nodes: Array = []
 
 var vp: SubViewport
 var wcam: Camera3D
@@ -109,7 +114,7 @@ func _ready() -> void:
 		var q = JavaScriptBridge.eval("location.hash", true)
 		demo = str(q) == "#demo"
 	go_title()
-	if "--shots" in OS.get_cmdline_user_args(): shots()
+
 
 # ---------------------------------------------------------------- world
 
@@ -177,7 +182,7 @@ func lights() -> void:
 		var m := mm(q, mat, S.size(), true)
 		for i in S.size():
 			m.multimesh.set_instance_transform(i, Transform3D(Basis(), S[i][0])); m.multimesh.set_instance_color(i, S[i][1]); m.multimesh.set_instance_custom_data(i, Color(S[i][2], S[i][3], 0, 0))
-		berlin.add_child(m)
+		berlin.add_child(m); lamp_nodes.append(m)
 	# steel towers that hold the approach lights
 	var bm := BoxMesh.new(); bm.size = Vector3(1, 1, 1); var mt := mm(bm, shader("tree_solid"), towers.size() * 3)
 	var n := 0
@@ -191,11 +196,12 @@ func trees() -> void:
 	var q := QuadMesh.new(); q.size = Vector2.ONE; var P: Array = []
 	for i in 210:
 		var s := -1.0 if randf() < 0.5 else 1.0; P.append(Vector3(s * (16 + randf() * 190), 0, 40 + randf() * 250))
+	P = P.filter(func(p): return not (p.x > -14 and p.x < 52 and p.z > 212))   # keep the candy scene clear
 	for i in 70: P.append(Vector3((-1.0 if randf() < 0.5 else 1.0) * (27 + randf() * 3), 0, 330 + randf() * 1100))
 	var m := mm(q, shader("tree", {"tex": tex("trees.png")}), P.size())
 	for i in P.size():
 		m.multimesh.set_instance_transform(i, Transform3D(Basis(), P[i])); m.multimesh.set_instance_custom_data(i, Color(randf(), randf() * 0.99, 0, 0))
-	berlin.add_child(m)
+	berlin.add_child(m); trees_node = m
 
 func weather(_n: Texture2D) -> void:
 	var q := QuadMesh.new(); q.size = Vector2.ONE
@@ -204,7 +210,7 @@ func weather(_n: Texture2D) -> void:
 	for i in 40:
 		m.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(randf() * 150, randf() * 80, randf() * 300))); m.multimesh.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf() * 0.99))
 	for i in 420: r.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(randf() * 26, randf() * 16, randf() * 44)))
-	r.name = "rain"; berlin.add_child(m); berlin.add_child(r)
+	rain_node = r; berlin.add_child(m); berlin.add_child(r)
 
 func build_sky_scene() -> void:
 	sky_scene = Node3D.new(); vp.add_child(sky_scene)
@@ -321,7 +327,6 @@ func snd(p: AudioStreamPlayer, db: float) -> void:
 
 func go_title() -> void:
 	hide_all(); state = "title"; show_scene(true); title.show(); fade.color.a = 1
-	if demo: go_fly()
 func go_intro() -> void:
 	hide_all(); state = "intro"; show_scene(true); skip_b.show(); say("n1"); say("n2"); say("c1")
 func go_fly() -> void:
@@ -358,7 +363,7 @@ func _process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	quality(dt); talk()
-	fade.color.a = move_toward(fade.color.a, 0.0, dt * 1.1)
+	fade.color.a = move_toward(fade.color.a, fade_to, dt * (1.1 if fade_to < 0.5 else 2.6))
 	glass.set_shader_parameter("t", t)
 	match state:
 		"title", "intro": fly_above(dt)
@@ -372,7 +377,7 @@ func quality(dt: float) -> void:
 	fps_acc += dt; fps_n += 1
 	if fps_acc > 1.5:
 		var f := fps_n / fps_acc; fps_acc = 0; fps_n = 0
-		if f < 27 and res > 0.45: res -= 0.1
+		if f < 27 and res > res_min: res = max(res_min, res - 0.1)
 		elif f > 55 and res < 0.95: res += 0.05
 		glass.set_shader_parameter("detail", 0.0 if res < 0.5 else 1.0)
 	var w := Vector2(get_window().size); var k: float = res * min(1.0, 1440.0 / max(w.x, 1.0)); var s := Vector2i(w * k).max(Vector2i(320, 180))
@@ -398,7 +403,7 @@ func read_stick() -> Vector2:
 	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D): s.x += 1
 	if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W): s.y += 1
 	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S): s.y -= 1
-	if demo: s = Vector2(-off.x * 0.12 - vel.x * 0.25, -off.y * 0.12 - vel.y * 0.25)
+	if demo and state != "candy": s = Vector2(-off.x * 0.12 - vel.x * 0.25, -off.y * 0.12 - vel.y * 0.25)
 	return s.clamp(-Vector2.ONE, Vector2.ONE)
 
 func fly_in(dt: float) -> void:
@@ -465,28 +470,6 @@ func coach() -> void:
 		elif abs(off.y) > lim * 0.42: say("high" if off.y > 0 else "low")
 		elif not fired.has("good"): once("good")
 
-# ---------------------------------------------------------------- developer: save pictures for checking the look
-
-func shots() -> void:
-	set_process(false); demo = true; RenderingServer.render_loop_enabled = false  # sandbox only
-	var dir := "/root/work/shots/"; DirAccess.make_dir_recursive_absolute(dir)
-	clock = 1; fly_above(0.05); await snap(dir + "title.png", 1)
-	go_intro(); voice.stop()
-	for i in 240: t += 0.05; clock += 0.05; queue = ["n1"]; fly_above(0.05); glass.set_shader_parameter("t", t); if i in [90, 160]: await snap(dir + "intro%d.png" % i, 0)
-	for mode in [0, 1]:          # how the flight ends with nobody steering, and with rough steering
-		go_fly(); queue.clear(); demo = false
-		for i in 3000:
-			t += 0.025; pad = Vector2.ZERO if mode == 0 else Vector2(-sign(off.x) if abs(off.x) > 9 else 0.0, -sign(off.y) if abs(off.y) > 7 else 0.0)
-			fly_in(0.025); queue.clear()
-			if state == "roll" or state == "away": break
-		print("steering test ", mode, " -> ", state, " off ", off, " at ", pos.z, " on path ", on_path / fly_time)
-	demo = true; go_fly(); queue.clear()
-	var marks := [1500.0, 860.0, 700.0, 560.0, 440.0, 340.0, 230.0, 20.0, -200.0, -420.0]
-	for i in 2400:
-		t += 0.025; clock += 0.025; fly_in(0.025); queue.clear(); fade.color.a = 0; glass.set_shader_parameter("t", t)
-		if marks.size() and pos.z < marks[0]: await snap(dir + "fly_%d.png" % int(marks[0] + 1000), 0); marks.pop_front()
-		if state == "done": await snap(dir + "done.png", 0); break
-	get_tree().quit()
 func snap(f: String, n: int) -> void:
 	fade.color.a = 0; RenderingServer.render_loop_enabled = true
 	for i in 2 + n: await RenderingServer.frame_post_draw
