@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Cold Front: Berlin Airlift</title>
+<meta name="claude:search" content="A short 3D flight game set in the 1948 Berlin Airlift. The player lands a C-54 cargo plane at Tempelhof in fog and rain, steering with arrow keys or on-screen arrows while a radar controller gives directions.">
+<link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#080b12;color:#eef1f6;font:18px/1.5 system-ui,sans-serif;overflow:hidden}canvas{display:block;width:100%;height:100%;outline:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;padding:20px;background:#080b12}h1{font-size:44px;line-height:1.05;margin:0}p{margin:0}#bar{width:min(420px,80vw);height:10px;background:#1c2431;border-radius:5px;overflow:hidden;margin:auto}#fill{height:100%;width:0;background:#edb24d}</style></head>
+<body><canvas id="canvas" tabindex="0">This game needs a newer browser.</canvas>
+<div id="load"><h1>Cold Front</h1><p id="msg" role="status">Loading the flight…</p><div id="bar"><div id="fill"></div></div></div>
+<script src="coldfront.js"></script>
+<script>{
+// The game engine is stored in two pieces (web hosts limit file size). This joins them back together.
+const real=window.fetch.bind(window);
+window.fetch=async(u,o)=>{
+  if(!String(u.url||u).includes('coldfront.wasm'))return real(u,o);
+  const parts=await Promise.all(['engine1.wasm','engine2.wasm'].map(f=>real(f)));
+  if(parts.some(r=>!r.ok))throw new Error('The game engine did not download.');
+  const body=new ReadableStream({async start(c){for(const r of parts){const g=r.body.getReader();for(;;){const{done,value}=await g.read();if(done)break;c.enqueue(value)}}c.close()}});
+  return new Response(body,{headers:{'Content-Type':'application/wasm'}});
+};
+const $=i=>document.getElementById(i),say=t=>{$('msg').textContent=t};
+const missing=Engine.getMissingFeatures({threads:false});
+if(missing.length)say('This browser is missing: '+missing.join(', '));
+else new Engine({args:[],canvasResizePolicy:2,executable:'coldfront',focusCanvas:true,ensureCrossOriginIsolationHeaders:false,fileSizes:__SIZES__,gdextensionLibs:[]})
+ .startGame({onProgress(a,b){if(b>0){const p=Math.min(100,100*a/b);$('fill').style.width=p+'%';if(p>=99)say('Starting…')}}})
+ .then(()=>$('load').remove(),e=>say('The game could not start: '+(e.message||e)));
+}</script></body></html>
