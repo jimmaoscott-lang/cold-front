@@ -3,7 +3,7 @@
 import subprocess,json,re,numpy as np,soundfile as sf
 from kokoro_onnx import Kokoro
 k=Kokoro('/root/dl/kokoro-v1.0.onnx','/root/dl/voices-v1.0.bin')
-V={'n':('bm_george',.95,.22),'a':('am_onyx',.88,.34),'o':('am_eric',.88,.36),'p':('am_fenrir',.90,.32),'k':('af_sky',.96,.25),'r':('am_michael',.92,.36)}
+V={'n':('bm_george',.95,.22),'a':('am_onyx',.92,.30),'p':('am_fenrir',.94,.28),'k':('af_sky',1.0,.22),'r':('am_michael',.99,.30)}   # voice, speed, pause between sentences
 src={}
 exec(re.search(r"L=dict\(.*?\n\)",open('vo2.py').read(),re.S).group(0));src.update(L)
 for f in('vo3.py','vo4.py'):exec(re.search(r"L=dict\(.*\)\n",open(f).read()).group(0));src.update(L)
@@ -33,8 +33,6 @@ for n in keep:
         tot=sf.info(f'vo/{n}_.wav').duration;whole=trimlen(w,t)
         out[n]=[round(max(0,(trimlen(w,t[:t.index(c)].rstrip(' ,'))-.05)*tot/whole if t.index(c)>3 else 0),2) for c in CUE[n]];continue
     SP.pop('now',None)
-    if w!='n':      # pace: aim for a steady words-per-minute, like the narrator
-        base=V[w][1];d=sum(len(syn(w,x,base))/R for x in S);wpm=len(re.findall(r"[\w'-]+",t))/d*60;goal={'a':158,'o':155,'p':168,'k':160,'r':158}[w];q=float(np.clip(base*goal/wpm,.74,1.0));d=sum(len(syn(w,x,q))/R for x in S);wpm=len(re.findall(r"[\w'-]+",t))/d*60;SP['now']=float(np.clip(q*goal/wpm,.76,.98))
     for x in S:a=syn(w,x);off.append(p);parts+=[a,np.zeros(int(gap*R),np.float32)];p+=(len(a)/R)+gap
     a=np.concatenate(parts[:-1]);sf.write(f'vo/{n}.wav',a,R);lead=.12 if w=='r' else 0
     if n in CUE:
@@ -47,5 +45,5 @@ for n in keep:
     if w=='r':
         subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}.wav','-af',f+',aresample=32000,adelay=120,apad=pad_dur=0.15','-ac','1','-ar','32000','/tmp/v.wav'],check=True);b,_=sf.read('/tmp/v.wav');z=np.random.default_rng(1).normal(size=len(b));from scipy.signal import butter,sosfilt;z=sosfilt(butter(2,[500,3000],'band',fs=32000,output='sos'),z);sf.write(f'vo/{n}_.wav',np.clip(b+z/z.std()*.006,-1,1),32000)
     else:subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}.wav','-af',f,'-ar','32000','-ac','1',f'vo/{n}_.wav'],check=True)
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}_.wav','-c:a','libvorbis','-q:a','2.5',O+n+'.ogg'],check=True);print(n,round(sf.info(f'vo/{n}_.wav').duration,1),'speed',round(SP.get('now',1),2),end='; ')
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}_.wav','-c:a','libvorbis','-q:a','2.5',O+n+'.ogg'],check=True);print(n,round(sf.info(f'vo/{n}_.wav').duration,1),'speed',V[w][1],end='; ')
 len(sys.argv)>1 or json.dump(out,open('cues.json','w'));print();print(json.dumps(out))
