@@ -154,7 +154,7 @@ func env(k: String) -> void:
 		"lane": [1.0, 0.0, Vector3(0.62, 0.42, -0.66), Color(1.0, 0.9, 0.7), Vector3.ONE, Color(0.86, 0.90, 0.95), 0.0002],
 	}[k]
 	var g := RenderingServer
-	g.global_shader_parameter_set("day", S[0]); g.global_shader_parameter_set("lit", S[1]); g.global_shader_parameter_set("sun_dir", S[2]); g.global_shader_parameter_set("sun_col", S[3]); g.global_shader_parameter_set("sky_mul", S[4])
+	g.global_shader_parameter_set("day", S[0]); g.global_shader_parameter_set("lit", S[1]); set_sun(S[2], S[0] > 0.5); sun.light_color = S[3]; sun.light_energy = 1.5; sun.shadow_enabled = false; g.global_shader_parameter_set("sun_col", S[3]); g.global_shader_parameter_set("sky_mul", S[4])
 	g.global_shader_parameter_set("fog_col", S[5]); g.global_shader_parameter_set("fog_dens", S[6]); g.global_shader_parameter_set("cloud", 0.0); g.global_shader_parameter_set("flash", 0.0)
 	for b in beams: b.set_shader_parameter("light_dir", Vector3.UP)
 	m_puff.set_shader_parameter("amount", 0.0); rain_node.visible = k == "fog"
@@ -204,7 +204,7 @@ func build_room() -> void:
 		blocks.append(n)
 	var olive := shader("table", base); olive.set_shader_parameter("kind", 4); olive.set_shader_parameter("paint", Color(0.42, 0.40, 0.22))
 	for i in 4:
-		var n := model("truck", olive); n.scale = Vector3.ONE * 0.013; room.add_child(n); toy_trucks.append(n)
+		var n := model("truck_far", truck_mat()); n.scale = Vector3.ONE * 0.013; room.add_child(n); toy_trucks.append(n)
 	# red pieces that meet the trucks
 	for i in 3:
 		var b := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.012; cy.bottom_radius = 0.021; cy.height = 0.045; b.mesh = cy; b.material_override = red; b.position = tab(Vector2(0.590 + 0.004 * i, 0.412 + 0.022 * i)) + Vector3(0, 0.024, 0); room.add_child(b); toy_trucks.append(b)
@@ -221,17 +221,59 @@ func blob(s: float, a: float) -> MeshInstance3D: return flat(Vector2(s, s), Vect
 func sign_(txt: String, p: Vector3, ry: float, size: float, col: Color) -> Label3D:
 	var l := Label3D.new(); l.text = txt; l.font = f_b; l.font_size = 96; l.pixel_size = size / 96.0; l.position = p; l.rotation.y = ry; l.modulate = col; l.outline_size = 0; l.shaded = false; l.double_sided = false; return l
 
-func person(kind: String, p: Vector3, ry: float, par: Node3D, m: Material) -> MeshInstance3D:
-	var src: Node3D = load("res://models/people.glb").instantiate(); var o: MeshInstance3D = null
-	for c in src.find_children("*", "MeshInstance3D", true, false):
-		if String(c.name) == kind: o = c
-	o.get_parent().remove_child(o); o.owner = null; src.queue_free(); o.material_override = m; o.transform = Transform3D(Basis(Vector3.UP, ry), p); par.add_child(o)
-	par.add_child(flat(Vector2(1.0, 1.0), p + Vector3(0, 0.02, 0), shader("blob", {"col": Color(0, 0, 0, 0.5)}))); return o
+# ---- people: Microsoft Rocketbox characters (free, MIT) dressed for 1948, with recorded human motion
+const CAST := {"boy": ["A", "B", "C"], "girl": ["A", "B", "C"], "crew": [""], "manA": [""], "manB": [""], "manC": [""], "womA": [""], "womB": [""], "womC": [""]}
+const HATS := [Color(0.22, 0.20, 0.17), Color(0.29, 0.225, 0.145), Color(0.17, 0.19, 0.235), Color(0.27, 0.26, 0.235)]
+const SCARF := [Color(0.42, 0.13, 0.10), Color(0.17, 0.22, 0.33), Color(0.46, 0.38, 0.25), Color(0.20, 0.27, 0.19)]
+const SKIRTS := [Color(0.24, 0.085, 0.075), Color(0.15, 0.18, 0.26), Color(0.28, 0.22, 0.15)]
+var folk: Array = []
+var folk_n := 0
+var people_mats := {}
+
+func cloth_mat(key: String, p: Dictionary) -> ShaderMaterial:
+	if not people_mats.has(key):
+		if p.has("tex"): p.tex = load("res://people/" + p.tex)
+		people_mats[key] = shader("skin", p)
+	return people_mats[key]
+
+func person(kind: String, p: Vector3, ry: float, par: Node3D, acts: Array, every := 2) -> Node3D:
+	folk_n += 1; var n := folk_n; var o: Node3D = load("res://people/%s.glb" % kind).instantiate(); var v: String = CAST[kind][n % CAST[kind].size()]
+	o.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * (0.95 + 0.10 * fposmod(n * 0.618, 1.0))), p); par.add_child(o)
+	var mi: MeshInstance3D = o.find_children("*", "MeshInstance3D", true, false)[0]; mi.extra_cull_margin = 0.6
+	for i in mi.mesh.get_surface_count():
+		var m: ShaderMaterial; var nm: String = mi.mesh.surface_get_material(i).resource_name
+		match nm:
+			"body": m = cloth_mat(kind + v, {"tex": kind + v + "_body.jpg"})
+			"head": m = cloth_mat(kind + "h", {"tex": kind + "_head.jpg"})
+			"hair": m = cloth_mat(kind + "r", {"tex": kind + "_hair.png", "kind": 1})
+			"braid": m = cloth_mat("braid", {"kind": 2, "tint": Color(0.40, 0.27, 0.13)})
+			"skirt": m = cloth_mat("skirt%d" % (n % 3), {"kind": 2, "tint": SKIRTS[n % 3]})
+			_: m = cloth_mat("crewcap", {"kind": 2, "tint": Color(0.19, 0.185, 0.115)}) if kind == "crew" else (cloth_mat("scarf%d" % (n % 4), {"kind": 2, "tint": SCARF[n % 4]}) if kind.begins_with("wom") else cloth_mat("hat%d" % (n % 4), {"kind": 2, "tint": HATS[n % 4]}))
+		mi.set_surface_override_material(i, m)
+	par.add_child(flat(Vector2(1.0, 1.0), p + Vector3(0, 0.02, 0), shader("blob", {"col": Color(0, 0, 0, 0.35)}))) if every != 1 else null
+	var ap: AnimationPlayer = o.find_children("*", "AnimationPlayer", true, false)[0]; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for k in ap.get_animation_list(): ap.get_animation(k).loop_mode = Animation.LOOP_LINEAR
+	var sk: Skeleton3D = o.find_children("*", "Skeleton3D", true, false)[0]; var lk = preload("res://scripts/look.gd").new(); sk.add_child(lk)
+	folk.append({"o": o, "ap": ap, "e": every, "n": n, "lk": lk, "sp": 0.88 + 0.26 * fposmod(n * 0.382, 1.0)}); act(o, acts[n % acts.size()], 0.0); ap.advance(0.0); return o
+
+func act(o: Node3D, a: String, blend := 0.5) -> void:
+	for f in folk:
+		if f.o == o:
+			f.ap.play(a, blend); if blend == 0.0: f.ap.seek(fposmod(f.n * 1.37, f.ap.current_animation_length), true)
+
+func folk_step(dt: float) -> void:
+	# far-off people move at a lower rate, which keeps a Chromebook smooth
+	var fr := Engine.get_process_frames()
+	for f in folk:
+		if f.e > 0 and (fr + f.n) % f.e == 0 and f.o.is_visible_in_tree(): f.ap.advance(dt * f.e * f.sp)
+
+func set_sun(v: Vector3, on := true) -> void:
+	RenderingServer.global_shader_parameter_set("sun_dir", v.normalized()); sun.visible = on; sun.look_at_from_position(Vector3.ZERO, -v.normalized(), Vector3.UP)
 
 func build_street() -> void:
 	street = Node3D.new(); vp.add_child(street); street.position = Vector3(0, 0, 5000)
-	var noise := tex("noise.png"); var mc := shader("city", {"noise": noise, "facade": tex("facade.png")}); street.add_child(model("street", mc)); beams.append(mc)
-	var gm := shader("ground", {"noise": noise}); beams.append(gm); street.add_child(flat(Vector2(700, 700), Vector3(0, 0, -60), gm))
+	var noise := tex("noise.png"); var mc := city_mat(); street.add_child(model("street", mc)); beams.append(mc)
+	var gm := ground_mat(); beams.append(gm); street.add_child(flat(Vector2(700, 700), Vector3(0, 0, -60), gm))
 	var dome := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 100; sm.height = 200; dome.mesh = sm; var ms := shader("sky", {"noise": noise}); ms.render_priority = -100; dome.material_override = ms; dome.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5); street.add_child(dome)
 	# bakery on the left, hospital at the far end
 	shop = shader("shop"); hosp = shader("shop", {"panes": Vector2(8, 1), "col": Color(0.95, 0.90, 0.74)})
@@ -243,10 +285,9 @@ func build_street() -> void:
 	var hw := MeshInstance3D.new(); hw.mesh = hq; hw.material_override = hosp; hw.position = Vector3(0, 1.7, -125.35); street.add_child(hw)
 	var hb := MeshInstance3D.new(); var hbm := BoxMesh.new(); hbm.size = Vector3(13.6, 1.3, 0.14); hb.mesh = hbm; hb.material_override = shader("tree_solid"); hb.position = Vector3(0, 3.6, -125.35); street.add_child(hb)
 	street.add_child(sign_("KRANKENHAUS", Vector3(0, 3.6, -125.24), 0, 1.05, Color(0.92, 0.90, 0.82)))
-	var pm := shader("people")
-	var line_ := ["woman", "man", "woman2", "girl_down", "man2", "woman", "boy_down", "woman2", "man", "woman"]
-	for i in line_.size(): person(line_[i], Vector3(-7.75 + sin(i * 2.1) * 0.22, 0.16, -29.2 + i * 0.92), 0.0 + sin(i * 1.7) * 0.25, street, pm)
-	for a in [["man", Vector3(6.9, 0.16, -52), 2.6], ["woman2", Vector3(7.4, 0.16, -53.2), 0.6], ["man2", Vector3(-7.0, 0.16, -86), 0.1], ["woman", Vector3(-1.8, 0, -118), 0.0], ["man", Vector3(1.6, 0, -119.5), PI]]: person(a[0], a[1], a[2], street, pm)
+	var line_ := ["womA", "manA", "womB", "girl", "manB", "womC", "boy", "womA", "manC", "womB"]
+	for i in line_.size(): person(line_[i], Vector3(-7.75 + sin(i * 2.1) * 0.22, 0.16, -29.2 + i * 0.92), PI + sin(i * 1.7) * 0.35, street, ["look"] if line_[i] in ["girl", "boy"] else ["idle", "look"], 3)
+	for a in [["manA", Vector3(6.9, 0.16, -52), 2.6], ["womC", Vector3(7.4, 0.16, -53.2), 0.6], ["manB", Vector3(-7.0, 0.16, -86), 0.1], ["womA", Vector3(-1.8, 0, -118), 0.0], ["manC", Vector3(1.6, 0, -119.5), PI]]: person(a[0], a[1], a[2], street, ["idle", "look"], 3)
 	# lamps
 	var S: Array = []
 	for i in 6: S.append(Vector3(5.9 if i % 2 else -5.9, 4.6, -12.0 - i * 20.0))
@@ -262,13 +303,14 @@ func build_street() -> void:
 	snow = mm(pq, shader("snow"), 520); snow.top_level = true
 	for i in 520: snow.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(randf() * 26, randf() * 14, randf() * 26))); snow.multimesh.set_instance_custom_data(i, Color(randf(), 0, 0, 0))
 	street.add_child(snow)
+	var mtk := truck_mat(0.5)
 	for i in 6:
-		var tr := model("truck", mc); street.add_child(tr); tr.add_child(flat(Vector2(4.2, 9.0), Vector3(0, 0.03, 0), shader("blob", {"col": Color(0, 0, 0, 0.6)}))); convoy.append(tr)
-	var crowd := ["boy_up", "girl_up", "man", "woman", "boy_down", "girl_up", "woman2", "boy_up", "man2", "girl_down"]
+		var tr := model("truck" if i < 3 else "truck_far", mtk); street.add_child(tr); tr.add_child(flat(Vector2(4.2, 9.0), Vector3(0, 0.03, 0), shader("blob", {"col": Color(0, 0, 0, 0.6)}))); convoy.append(tr)
+	var crowd := ["boy", "girl", "manA", "womA", "manC", "girl", "womB", "boy", "manB", "womC"]
 	var g := Node3D.new(); g.name = "crowd"; street.add_child(g)
 	for i in 22:
-		var s := -1.0 if i % 2 else 1.0; var o := person(crowd[(i * 7) % 10], Vector3(s * (6.6 + fmod(i * 0.77, 1.5)), 0.16, -9.0 - i * 2.15), 0, g, pm); o.rotation.y = s * PI / 2 + PI + sin(i * 3.0) * 0.5 - s * 0.5; o.set_meta("hop", i * 1.3 if (crowd[(i * 7) % 10] as String).ends_with("_up") else -1.0)
-	over_plane = model("c54", day_plane(0.0)); street.add_child(over_plane)
+		var s := -1.0 if i % 2 else 1.0; var kd: String = crowd[(i * 7) % 10]; var kid := kd in ["boy", "girl"]; person(kd, Vector3(s * (6.3 + fmod(i * 0.77, 1.3)), 0.16, -9.0 - i * 2.15), -s * PI / 2 + sin(i * 3.0) * 0.4 + s * 0.45, g, ["cheer1", "cheer2", "wave", "cheer3"] if kid else ["clap", "wave", "cheer1", "clap"], 1 if i < 5 else (2 if i < 12 else 3))
+	over_plane = model("c54", day_plane(0.0)); street.add_child(over_plane); dress_plane(over_plane)
 
 func day_plane(door: float) -> ShaderMaterial:
 	return shader("plane", {"sky": tex("sky_day.jpg"), "noise": tex("noise.png"), "star": tex("star.png"), "ground": 0.0, "door": door, "expo": 0.62, "moon": Vector3(-0.48, 0.34, -0.81).normalized(), "key": Color(1.0, 0.86, 0.66)})
@@ -282,8 +324,8 @@ func build_ramp() -> void:
 	for i in 5:
 		var n := Node3D.new(); n.add_child(model("c54", other)); n.add_child(model("gear", other)); n.position = Vector3(18.0 + i * 5.0, 3.4, -44.0 - i * 38.0); n.rotation.y = 0.35; ramp.add_child(n); n.add_child(flat(Vector2(46, 38), Vector3(0, -3.36, 0), shader("blob", {"col": Color(0, 0, 0, 0.55)})))
 	ramp.add_child(flat(Vector2(9, 36), Vector3(0, 0.03, 0), shader("blob", {"col": Color(0, 0, 0, 0.75)}))); ramp.add_child(flat(Vector2(44, 12), Vector3(0, 0.035, -1), shader("blob", {"col": Color(0, 0, 0, 0.5)})))
-	var tr := model("truck", shader("city", {"noise": tex("noise.png"), "facade": tex("facade.png")})); tr.position = Vector3(-3.6, 0, 15.5); tr.rotation.y = 1.25; ramp.add_child(tr); tr.add_child(flat(Vector2(4.4, 9), Vector3(0, 0.04, 0), shader("blob", {"col": Color(0, 0, 0, 0.7)})))
-	var pm := shader("people"); person("man2", Vector3(-4.6, 0, 7.4), -2.0, ramp, pm); person("man2", Vector3(-3.2, 0, 7.3), 1.2, ramp, pm)
+	var tr := model("truck", truck_mat()); tr.position = Vector3(-3.6, 0, 15.5); tr.rotation.y = 1.25; ramp.add_child(tr); tr.add_child(flat(Vector2(4.4, 9), Vector3(0, 0.04, 0), shader("blob", {"col": Color(0, 0, 0, 0.7)})))
+	person("crew", Vector3(-4.6, 0, 7.4), 1.1, ramp, ["idle"], 1); person("crew", Vector3(-2.1, 0, 8.7), -2.2, ramp, ["look"], 1)
 	# the pile: 10 tons of each could be chosen, so show 10 pieces of each kind
 	var kinds := {"coal": [0, Vector3(-8.6, 0, 2.4)], "flour": [1, Vector3(-8.4, 0, 5.7)], "med": [2, Vector3(-8.6, 0, 9.0)]}
 	for k in kinds:
@@ -295,19 +337,34 @@ func build_ramp() -> void:
 			var p := c + Vector3((ix / 3) * -0.74 + 0.3 - lv * 0.12, lv * h, (ix % 3) * 1.0 - 1.0 + lv * 0.45 + (0.5 if ix >= 3 else 0.0)); o.position = p; o.rotation.y = -PI / 2 + sin(i * 2.7) * 0.14; o.scale = Vector3.ONE * 1.12; o.set_meta("home", o.transform); ramp.add_child(o); cargo_nodes[k].append(o)
 
 func build_kids() -> void:
-	kids_root = Node3D.new(); berlin.add_child(kids_root); kids_root.position = Vector3(16, 0, 262)
-	kids_root.add_child(model("rubble", shader("city", {"noise": tex("noise.png"), "facade": tex("facade.png")})))
-	var pm := shader("people"); var L := [[-3.4, 0.9, 1.05], [-1.9, 0.2, 1.75], [-0.6, -0.4, 2.05], [0.8, 0.3, 1.85], [2.2, -0.1, 1.55], [3.7, 0.8, 0.95], [-5.2, 1.8, 0.35], [5.4, 1.6, 0.35], [-2.8, 2.6, 0.55], [1.6, 2.4, 0.75], [4.4, 2.9, 0.2], [-0.4, 2.0, 1.1]]
-	var up := ["boy_up", "girl_up"]; var dn := ["boy_down", "girl_down"]
-	for i in L.size():
-		var p := Vector3(L[i][0], L[i][2], L[i][1]); var r := PI + sin(i * 2.3) * 0.3
-		var a := person(dn[i % 2], p, r, kids_root, pm); var b := person(up[(i + 1) % 2 if i % 3 == 0 else i % 2], p, r, kids_root, pm); kids.append({"d": a, "u": b, "y": p.y, "o": i * 1.7})
-	var cm := shader("prop_item", {"cell": 3.0})
-	for i in 26:
-		var src: Node3D = load("res://models/props.glb").instantiate(); var o: MeshInstance3D = src.find_child("chute", true, false); o.get_parent().remove_child(o); o.owner = null; src.queue_free(); o.material_override = cm; o.scale = Vector3.ONE * 1.5; o.visible = false; berlin.add_child(o); chutes.append({"n": o, "p": Vector3.ZERO, "v": Vector3.ZERO, "t": 0.0, "on": false})
-	over_berlin = model("c54", day_plane(0.0)); berlin.add_child(over_berlin); over_berlin.visible = false
+	kids_root = Node3D.new(); berlin.add_child(kids_root); kids_root.position = Vector3(16, 0, 262); var noise := tex("noise.png")
+	kids_root.add_child(model("rubble", shader("rubble", {"noise": noise, "grass": tex("t_grass.jpg"), "dirt": tex("t_ground.jpg"), "dirt_n": tex("t_ground_n.jpg"), "stone": tex("t_concrete.jpg")})))
+	var L := [[-3.3, 1.4, 1.0], [-1.95, 1.68, 0.25], [-0.65, 1.58, -0.35], [0.75, 1.94, 0.35], [2.15, 1.64, -0.1], [3.6, 1.39, 0.9], [-5.0, 0.72, 1.9], [5.3, 0.8, 1.7], [-2.6, 1.34, 2.7], [1.6, 1.52, 2.5], [4.3, 0.75, 3.0], [-0.4, 1.75, 2.1]]
+	for i in L.size(): kids.append(person("girl" if i in [1, 4, 6, 9, 10] else "boy", Vector3(L[i][0], L[i][1], L[i][2]), sin(i * 2.3) * 0.45, kids_root, ["look", "wave"], 1))
+	# grass that moves in the wind
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var an := i * 2.4; var d := Vector3(cos(an), 0, sin(an)); var s := Vector3(-d.z, 0, d.x) * 0.0075; var h := 0.13 + 0.12 * fposmod(i * 0.618, 1.0); var p := d * 0.05 * (0.3 + fposmod(i * 0.37, 1.0)); var m := p + d * 0.03 + Vector3(0, h * 0.6, 0); var e := p + d * 0.10 + Vector3(0, h, 0)
+		for q in [[p - s, 0.0], [p + s, 0.0], [m + s * 0.8, 0.6], [p - s, 0.0], [m + s * 0.8, 0.6], [m - s * 0.8, 0.6], [m - s * 0.8, 0.6], [m + s * 0.8, 0.6], [e, 1.0]]: st.set_uv(Vector2(0, q[1])); st.set_normal(Vector3.UP); st.add_vertex(q[0])
+	var P: Array = preload("res://scripts/grass_pts.gd").P; var bl := mm(st.commit(), shader("blade"), P.size() / 3); bl.top_level = true; bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in P.size() / 3: bl.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 1.3).scaled(Vector3.ONE * (0.7 + fposmod(i * 0.618, 1.0) * 1.1)), kids_root.position + Vector3(P[i * 3], P[i * 3 + 1] - 0.02, P[i * 3 + 2]))); bl.multimesh.set_instance_custom_data(i, Color(fposmod(i * 0.754, 1.0), 0, 0, 0))
+	kids_root.add_child(bl)
+	# leafy summer trees and the airfield fence
+	var T := [[-15, 24, 1], [-24, 30, 0], [-33, 22, 2], [15, 27, 2], [24, 21, 0], [31, 33, 1], [-40, 34, 1], [40, 26, 0], [-20, -13, 2], [-30, -20, 0], [19, -17, 1], [28, -11, 0], [36, -24, 2], [-41, -14, 1], [-18, 8, 0], [21, 7, 2], [48, -16, 1], [-52, -24, 0], [-27, 6, 1], [30, 8, 1]]; var qd := QuadMesh.new(); qd.size = Vector2.ONE
+	var tm := mm(qd, shader("leafy", {"tex": tex("leafy.png")}), T.size()); tm.top_level = true; tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; kids_root.add_child(tm)
+	for i in T.size(): tm.multimesh.set_instance_transform(i, Transform3D(Basis(), kids_root.position + Vector3(T[i][0], 0, T[i][1]))); tm.multimesh.set_instance_custom_data(i, Color(fposmod(i * 0.618, 1.0), (T[i][2] + 0.5) / 3.0, float(i % 2), 0))
+	var fq := QuadMesh.new(); fq.size = Vector2(120, 2.2); var fm := MeshInstance3D.new(); fm.mesh = fq; fm.material_override = shader("fence"); fm.position = Vector3(0, 1.1, -12.0); fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; kids_root.add_child(fm)
+	var pc := CylinderMesh.new(); pc.top_radius = 0.035; pc.bottom_radius = 0.045; pc.height = 2.5; pc.radial_segments = 7
+	var pn := mm(pc, truck_mat(), 41); pn.top_level = true; kids_root.add_child(pn)
+	for i in 41: pn.multimesh.set_instance_transform(i, Transform3D(Basis(), kids_root.position + Vector3(-60 + i * 3, 1.25, -12.0)))
+	for i in 60:
+		var o := model("chute", shader("chute", {"seed": float(i)})); o.visible = false; berlin.add_child(o); chutes.append({"n": o, "p": Vector3.ZERO, "v": Vector3.ZERO, "t": 0.0, "on": false})
+	for i in 3: var o := model("chute", shader("chute", {"seed": 100.0 + i * 1.6})); o.visible = false; berlin.add_child(o); heroes.append(o)
+	over_berlin = Node3D.new(); var mp := day_plane(0.0); over_berlin.add_child(model("c54", mp)); over_berlin.add_child(model("gear", mp)); dress_plane(over_berlin); berlin.add_child(over_berlin); over_berlin.visible = false
 
 var over_berlin: Node3D
+var heroes: Array = []
+var hero_t := -1.0
 
 func build_yaks() -> void:
 	pano_mat = sky_scene.get_node("dome").material_override
@@ -553,7 +610,7 @@ func part_brief() -> void:
 # ---------------------------------------------------------------- 2. load the plane
 
 func part_cargo() -> void:
-	var r := run; env("morning"); RenderingServer.global_shader_parameter_set("sun_dir", Vector3(-0.72, 0.52, 0.46).normalized()); only(ramp); music("m_hope", -16); snd_mode = "field"; trees_node.visible = false; kids_root.visible = false
+	var r := run; env("morning"); set_sun(Vector3(-0.72, 0.52, 0.46)); only(ramp); sun.shadow_enabled = true; music("m_hope", -16); snd_mode = "field"; trees_node.visible = false; kids_root.visible = false
 	for k in cargo: cargo[k] = 0
 	for k in cargo_nodes:
 		for o in cargo_nodes[k]: o.transform = o.get_meta("home"); o.visible = true; o.set_meta("f", null)
@@ -667,11 +724,12 @@ func cockpit_pose(p: Vector3, out: Vector3, feet: float) -> void:
 
 var drop_ready := false
 var cap_hold := false
-func set_kids(up: bool) -> void:
-	for k in kids: k.d.visible = not up; k.u.visible = up
+func set_kids(up: bool, blend := 0.45) -> void:
+	for i in kids.size(): act(kids[i], ["cheer1", "cheer2", "cheer3", "wave", "cheer2"][(i * 3) % 5] if up else ["look", "wave", "look"][i % 3], blend)
 func part_candy() -> void:
-	var r := run; env("evening"); only(berlin, true); music("m_hope", -15); snd_mode = "fly"; state = "candy"; off = Vector2.ZERO; vel = Vector2.ZERO; bank = 0; pitch = 0; shake = 0; pos = Vector3(0, 0, 2150); dropped = false; drop_ready = false; wig = 0; wig_last = 0; over_berlin.visible = false; set_kids(false); skip_b.hide()
+	var r := run; env("evening"); only(berlin, true); music("m_hope", -15); snd_mode = "fly"; state = "candy"; off = Vector2.ZERO; vel = Vector2.ZERO; bank = 0; pitch = 0; shake = 0; pos = Vector3(0, 0, 2150); dropped = false; drop_ready = false; wig = 0; wig_last = 0; over_berlin.visible = false; set_kids(false, 0.0); skip_b.hide()
 	for c in chutes: c.on = false; c.n.visible = false
+	for o in heroes: o.visible = false
 	show_card("Tempelhof Airport", "West Berlin, July 1948"); await line("k1"); if r != run: return
 	mark("candy_view"); await line("k2"); if r != run: return
 	await line("k3"); if r != run: return
@@ -693,13 +751,22 @@ func big_tip(s: String) -> void: ptitle(s, 560); panel.show(); panel.reset_size(
 
 func ground_shot(drop: bool, r: int) -> void:
 	await blackout(); if r != run: return
-	state = "ground"; cockpit.visible = false; trees_node.visible = false; ccam.transform = Transform3D(); allow_skip(); snd_mode = "field"; over_berlin.visible = true; pass_t = 0.0; pass_drop = drop; pass_n = 0; var K := kids_root.position
-	cam(K + Vector3(1.6, 1.55, -9.5), K + Vector3(-1.0, 6.2, 8), K + Vector3(0.6, 1.7, -8.2), K + Vector3(-3.0, 7.0, 7), 9.0, 58)
+	state = "ground"; cockpit.visible = false; trees_node.visible = false; kids_root.visible = true; ccam.transform = Transform3D(); allow_skip(); snd_mode = "field"; over_berlin.visible = true; pass_t = 0.0; pass_drop = drop; pass_n = 0; hero_t = -1.0; var K := kids_root.position; sun.shadow_enabled = true; wcam.near = 0.2
+	for l in lamp_nodes: l.visible = false
+	# 1: low on the bricks with the children as the plane comes in
+	cam(K + Vector3(2.7, 2.35, 5.2), K + Vector3(-0.7, 2.55, 0.2), K + Vector3(1.9, 2.5, 4.4), K + Vector3(-0.5, 2.75, 0.2), 4.2, 46); set_kids(drop)
 	if drop: say("k5")
-	await wait(3.0); set_kids(drop); play("flyby"); await wait(0.5); mark("overhead"); await wait(1.6); mark("chutes"); await wait(2.4); if r != run: return
-	say("k6" if drop else "k6b"); await wait(3.0); if r != run: return
-	if not drop: pass_drop = true; pass_t = 0.0; pass_n = 0; set_kids(true); play("flyby")
-	cam(K + Vector3(-9.0, 2.4, -4.0), K + Vector3(0.0, 3.6, 0.6), K + Vector3(-6.4, 2.6, -5.6), K + Vector3(0.4, 3.4, 0.8), 12.0, 46); await line("k7" if talking() == false else "k7"); mark("kids_close"); await wait(1.0)
+	await wait(1.6); mark("faces"); await wait(1.3); if r != run: return
+	# 2: behind them, looking up as it roars over
+	cam(K + Vector3(1.7, 2.25, -6.6), K + Vector3(-0.8, 7.4, 8), K + Vector3(0.7, 2.45, -5.4), K + Vector3(-1.6, 9.6, 7), 4.2, 62); play("flyby"); await wait(0.9); mark("overhead"); await wait(1.5); mark("chutes"); await wait(1.7); if r != run: return
+	say("k6" if drop else "k6b"); if not drop: await wait(2.6); if r != run: return
+	if not drop: pass_drop = true; pass_t = 2.5; pass_n = 0; set_kids(true); play("flyby")
+	# 3: from in front, against the sun, with candy coming down everywhere
+	cam(K + Vector3(3.2, 1.75, 7.6), K + Vector3(-0.2, 5.0, 0), K + Vector3(1.6, 1.8, 6.9), K + Vector3(-0.7, 4.2, 0), 6.0, 56); await wait(2.6); mark("backlit"); await wait(2.6); if r != run: return
+	# 4: one parachute drifts right past us
+	hero_t = 0.0; cam(K + Vector3(-2.6, 2.35, 5.9), K + Vector3(0.1, 3.7, 0.6), K + Vector3(-2.0, 2.4, 5.3), K + Vector3(0.2, 2.75, 0.6), 7.0, 42); say("k7"); await wait(2.4); mark("candy_close"); await wait(2.0); mark("kids_close")
+	while (talking() or queue.size() > 0) and r == run and not skipping: await get_tree().process_frame
+	await wait(1.0)
 var pass_t := 99.0
 var pass_drop := false
 var pass_n := 0
@@ -711,16 +778,22 @@ func candy_step(dt: float) -> void:
 	var h := SLOPE * (pos.z - TOUCH_Z) + EYE; cockpit_pose(Vector3(sin(t * 0.4) * 0.6, h, pos.z), Vector3(1.05, 0.86, 0.62), h * 3.28)
 
 func ground_step(dt: float) -> void:
-	pass_t += dt; var z := 262.0 + 58.0 * (4.6 - pass_t); over_berlin.position = Vector3(3.0, SLOPE * (z - TOUCH_Z) + 4.0, z); over_berlin.rotation = Vector3(-0.03, 0, 0.26 * sin(pass_t * 4.2) * smoothstep(4.2, 2.0, pass_t) if pass_drop else 0.0); over_berlin.visible = z > -500
-	if pass_drop and pass_t > 2.55 and pass_n < chutes.size():
-		while pass_n < int((pass_t - 2.55) * 19.0) and pass_n < chutes.size():
+	pass_t += dt; var z := 262.0 + 58.0 * (4.6 - pass_t); var K := kids_root.position; over_berlin.position = Vector3(3.0, SLOPE * (z - TOUCH_Z) + 4.0, z); over_berlin.rotation = Vector3(-0.03, 0, 0.26 * sin(pass_t * 4.2) * smoothstep(4.2, 2.0, pass_t) if pass_drop else 0.0); over_berlin.visible = z > -500
+	if pass_drop and pass_t > 2.9 and pass_n < chutes.size():
+		while pass_n < int((pass_t - 2.9) * 23.0) and pass_n < chutes.size():
 			var c = chutes[pass_n]; c.on = true; c.t = 0.0; c.p = over_berlin.position + Vector3(randf_range(-0.6, 0.6), -2.2, 9.0); c.v = Vector3(randf_range(-9.0, 8.0), -1, -40 + randf() * 26); c.n.visible = true; pass_n += 1
 	for i in chutes.size():
 		var c = chutes[i]
 		if not c.on: continue
-		c.t += dt; c.v = c.v.lerp(Vector3(1.1 + sin(i * 1.7) * 0.9, -2.9 - 0.5 * sin(i * 2.3), -0.6 + cos(i * 2.9)), 1.0 - exp(-dt * 2.1)); c.p += c.v * dt; if c.p.y < 0.1: c.p.y = 0.1; c.v = Vector3.ZERO
-		c.n.position = c.p; c.n.rotation = Vector3(0.22 * sin(c.t * 2.1 + i), i * 1.1, 0.22 * cos(c.t * 1.8 + i * 2)); c.n.scale = Vector3.ONE * 2.4 * smoothstep(0.0, 0.6, c.t)
-	for k in kids: k.u.position.y = k.y + abs(sin(t * 4.6 + k.o)) * 0.20 * (1.0 if fmod(k.o, 3.4) < 2.6 else 0.25)
+		c.t += dt; c.v = c.v.lerp(Vector3(-1.2 + sin(i * 1.7) * 1.0, -4.0 - 0.7 * sin(i * 2.3), -0.6 + cos(i * 2.9)), 1.0 - exp(-dt * 2.1)); c.p += c.v * dt; if c.p.y < 0.1: c.p.y = 0.1; c.v = Vector3.ZERO
+		c.n.position = c.p; c.n.rotation = Vector3(0.22 * sin(c.t * 2.1 + i), i * 1.1, 0.22 * cos(c.t * 1.8 + i * 2)); c.n.scale = Vector3.ONE * 2.6 * smoothstep(0.0, 0.6, c.t)
+	for f in folk:
+		if f.o in kids: f.lk.target = over_berlin.global_position if pass_t < 5.6 else K + Vector3(-1.0 + sin(f.n) * 3.0, 7.0, 5.0); f.lk.amount = 1.0
+	if hero_t >= 0.0:
+		hero_t += dt
+		for i in heroes.size():
+			var o: Node3D = heroes[i]; var u: float = hero_t - i * 0.5; var g: Vector3 = [Vector3(-0.72, 3.85, 3.7), Vector3(1.9, 5.3, 1.2), Vector3(-2.6, 5.6, 0.9)][i]; o.visible = true; o.scale = Vector3.ONE * 1.3
+			o.position = K + g + Vector3(sin(u * 0.9 + i) * 0.16, -u * [0.36, 0.45, 0.42][i], cos(u * 0.7 + i) * 0.08); o.rotation = Vector3(0.13 * sin(u * 1.9 + i) - 0.12, 0.35 + i * 1.6 + u * 0.12, 0.15 * cos(u * 1.6 + i * 2))
 
 # ---------------------------------------------------------------- 5. the fog landing (built in flight.gd)
 
@@ -757,7 +830,7 @@ var lit_now := 0.2
 # ---------------------------------------------------------------- 7. the ending
 
 func part_end() -> void:
-	var r := run; env("morning"); only(street); music("m_hope", -10); snd_mode = "field"; snow.visible = false; over_plane.visible = true; street.get_node("crowd").visible = true; var W := street.position; shop.set_shader_parameter("on", 0.9); hosp.set_shader_parameter("on", 0.8); state = "convoy"; conv_t = 0.0
+	var r := run; env("morning"); only(street); sun.shadow_enabled = true; music("m_hope", -10); snd_mode = "field"; snow.visible = false; over_plane.visible = true; street.get_node("crowd").visible = true; var W := street.position; shop.set_shader_parameter("on", 0.9); hosp.set_shader_parameter("on", 0.8); state = "convoy"; conv_t = 0.0
 	for x in convoy: x.visible = true; x.rotation.y = PI
 	for l in lamp_nodes: l.visible = false
 	show_card("The blockade ends", "May 12, 1949"); cam(W + Vector3(-2.2, 1.7, -3.5), W + Vector3(1.5, 3.4, -40), W + Vector3(-3.0, 2.3, -7.5), W + Vector3(1.8, 3.6, -40), 10.0, 56); await wait(0.6); await line("e1"); if r != run: return
@@ -829,6 +902,7 @@ func step(dt: float) -> void:
 		"convoy": convoy_step(d)
 		"outro": outro_step()
 		"cut": if room.visible: table_step(d)
+	folk_step(d)
 	if ramp.visible: ramp_step(d)
 	if shot.size(): shot_step()
 
@@ -868,8 +942,6 @@ func convoy_step(dt: float) -> void:
 	conv_t += dt
 	for i in convoy.size(): convoy[i].position = Vector3(1.9, 0.03 * abs(sin(t * 7 + i)), -34.0 - i * 13.0 + conv_t * 5.2)
 	over_plane.position = Vector3(-3, 34, -330 + conv_t * 30.0); over_plane.rotation = Vector3(0, PI, 0.06 * sin(t))
-	for o in street.get_node("crowd").get_children():
-		if o.has_meta("hop") and o.get_meta("hop") >= 0: o.position.y = 0.16 + abs(sin(t * 4.4 + o.get_meta("hop"))) * 0.16
 
 func outro_step() -> void:
 	var a := t; c54.position = Vector3(sin(a * 0.31) * 0.5, sin(a * 0.43) * 0.45, 0); c54.rotation = Vector3(0.012 * sin(a * 0.4), 0, 0.03 * sin(a * 0.33)); var az := deg_to_rad(150.0 - clock * 3.2); var r := 31.0

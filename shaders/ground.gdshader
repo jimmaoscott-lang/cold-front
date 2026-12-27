@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode unshaded;
-#include "fog.gdshaderinc"
+#include "sunlit.gdshaderinc"
+uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 light_dir = vec3(0.0,-0.06,-1.0);
 varying vec3 wp;
@@ -11,9 +14,9 @@ void fragment(){
 	vec4 a=texture(noise,p*0.0041), b=texture(noise,p*0.031), c=texture(noise,p*0.23);
 	vec3 alb; float wet;
 	if(p.y>300.0){ // city streets
-		alb=vec3(0.085,0.085,0.09)*(0.6+0.7*b.g)*(0.8+0.4*c.g); wet=smoothstep(0.38,0.62,b.b);
+		alb=vec3(0.085,0.085,0.09)*(0.6+0.7*b.g)*(0.8+0.4*c.g); wet=smoothstep(0.38,0.62,b.b); alb*=mix(1.0,dot(texture(stone,p*0.33).rgb,vec3(0.333))/0.16,smoothstep(120.0,20.0,dist)*0.9);
 	} else { // cemetery and airfield grass
-		alb=mix(vec3(0.050,0.058,0.034),vec3(0.115,0.105,0.066),b.g)*(0.65+0.7*c.g); alb=mix(alb,vec3(0.07,0.058,0.045),smoothstep(0.55,0.8,a.g+b.b*0.3)); wet=0.12*smoothstep(0.55,0.7,b.b);
+		alb=mix(vec3(0.050,0.058,0.034),vec3(0.115,0.105,0.066),b.g)*(0.65+0.7*c.g); alb=mix(alb,vec3(0.07,0.058,0.045),smoothstep(0.55,0.8,a.g+b.b*0.3)); alb=mix(alb,turf(p,grass,dirt,noise)*mix(0.45,1.0,day),smoothstep(260.0,60.0,dist)); wet=0.12*smoothstep(0.55,0.7,b.b);
 		float tx=bx(p,vec2(0.0,-960.0),vec2(23.0,960.0),aa); // runway
 		tx=max(tx,bx(p,vec2(130.0,-650.0),vec2(130.0,14.0),aa)); tx=max(tx,bx(p,vec2(560.0,-760.0),vec2(330.0,420.0),1.0));
 		tx=max(tx,bx(p,vec2(130.0,-1100.0),vec2(130.0,14.0),aa));

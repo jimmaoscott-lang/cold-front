@@ -8,8 +8,10 @@
 | Lettering | Barlow Condensed | Free, SIL Open Font License |
 | Country and state outlines | Natural Earth | Public domain |
 | Berlin borough outlines | Amt für Statistik Berlin-Brandenburg, via github.com/m-hoerz/berlin-shapes | CC BY 3.0 DE. Changed: grouped into 1948 sectors |
-| Planes, cockpit, buildings, people, cargo, briefing room | Made for this project | No outside license |
-| Music, sound effects, skies and textures | Made for this project | No outside license |
+| People and their movements | Microsoft Rocketbox avatar library, (c) Microsoft; browser-ready copies from github.com/ch-bas/rocketbox-threejs | Free, MIT license (people/LICENSE-ROCKETBOX.md). Changed: clothes recolored, logos removed, hats, scarves, skirts and braids added |
+| Grass, dirt, concrete and asphalt photos | ambientCG (Grass004, Ground037, Concrete012, Asphalt021) | Public domain (CC0) |
+| Planes, GMC army truck, rubble, trees, parachutes, cockpit, buildings, cargo, briefing room | Made for this project | No outside license |
+| Music, sound effects, skies and other textures | Made for this project | No outside license |
 
 ## Accuracy notes
 - All spoken lines are written for the game. They are not real quotations.

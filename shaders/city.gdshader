@@ -3,6 +3,8 @@ render_mode unshaded, cull_disabled;
 #include "fog.gdshaderinc"
 uniform sampler2D facade : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+uniform sampler2D stone : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D brick : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 light_dir = vec3(0.0,-0.06,-1.0);
 varying vec3 wp; varying vec3 wn;
 void vertex(){ wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); }
@@ -25,9 +27,14 @@ void fragment(){
 			float cur=0.55+0.45*sin(w.x*60.0+h*40.0)*0.25+0.35*w.y;
 			emi=mix(vec3(1.0,0.55,0.20),vec3(1.0,0.75,0.42),fract(h*33.0))*cur*(0.7+fract(h*77.0)*1.0)*t.a;
 		}
-	} else if(kind<0.37){ alb=vec3(0.30,0.27,0.225)*(0.5+0.6*ns.g)*(0.75+0.4*fract(rnd*5.1)); alb*=1.0-0.35*smoothstep(0.5,0.8,ns.b); }
+	} else if(n.y>0.7&&(kind<0.37||kind>0.62)){ vec2 sl=fract(wp.xz/vec2(0.9,0.9)); float j=smoothstep(0.0,0.025,min(min(sl.x,sl.y),min(1.0-sl.x,1.0-sl.y))); alb=texture(stone,wp.xz*0.4+hash(floor(wp.xz/0.9))*3.0).rgb*(0.55+0.35*hash(floor(wp.xz/0.9)+3.0))*mix(0.45,1.0,j); }
+	else if(kind<0.37){   // bare end walls: old plaster with brick showing where it fell off
+		vec3 st=texture(stone,side*0.115+rnd*3.0).rgb*texture(stone,side*0.031+rnd).g*4.2; vec3 bk=texture(brick,side*vec2(0.5,0.52)).rgb*(0.55+0.6*ns.g);
+		alb=st*mix(vec3(1.05,0.96,0.80),vec3(0.88,0.86,0.80),fract(rnd*5.1))*(0.62+0.35*fract(rnd*8.3)); alb*=0.62; alb*=1.0-0.30*smoothstep(0.45,0.75,texture(noise,vec2(side.x*0.21,side.y*0.012)+rnd).g);
+		float fall=texture(noise,side*0.013+rnd*2.0).g*0.7+texture(noise,side*0.075+rnd).b*0.3+0.10*smoothstep(7.0,0.0,wp.y); float edge=smoothstep(0.575,0.595,fall); alb*=1.0-0.45*smoothstep(0.55,0.575,fall)*(1.0-edge); alb=mix(alb,bk*0.62,edge);
+	}
 	else if(kind<0.62){ alb=mix(vec3(0.115,0.085,0.075),vec3(0.085,0.09,0.10),fract(rnd*9.0))*(0.7+0.5*nf.g); alb*=0.85+0.15*step(0.18,fract(wp.y*2.2)); }
-	else { float row=floor(wp.y*4.0); vec2 b=vec2((side.x+mod(row,2.0)*0.25)*2.0,wp.y*4.0); vec2 e=smoothstep(vec2(0.0),vec2(0.06,0.12),fract(b)); alb=mix(vec3(0.17,0.155,0.14),vec3(0.20,0.105,0.075)*(0.7+0.6*hash(floor(b))),e.x*e.y)*(0.55+0.6*ns.g); }
+	else { alb=texture(brick,side*vec2(0.5,0.52)).rgb*(0.40+0.45*ns.g); }
 	if(ruin>0.5){
 		float top=9.0+13.0*texture(noise, vec2(side.x*0.013+rnd*3.0,rnd)).r+3.0*floor(4.0*texture(noise,vec2(side.x*0.05,rnd)).g)*0.5-5.0;
 		if(wp.y>top) discard;

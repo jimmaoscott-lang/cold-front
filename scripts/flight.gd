@@ -58,6 +58,8 @@ var fade_to := 0.0
 var line_t := {}            # when each spoken line started
 var res_min := 0.45
 var trees_node: Node3D
+var sun: DirectionalLight3D
+var slow_n := 0
 var rain_node: Node3D
 var lamp_nodes: Array = []
 
@@ -124,25 +126,30 @@ func build_world() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color.BLACK; we.environment = e; vp.add_child(we)
 	wcam = Camera3D.new(); wcam.fov = 60; wcam.near = 0.6; wcam.far = 9000; vp.add_child(wcam); wcam.make_current()
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = false; sun.visible = false; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 34.0; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 1.0; vp.add_child(sun)
 	berlin = Node3D.new(); vp.add_child(berlin)
 	var noise := tex("noise.png")
 	var dome := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 100; sm.height = 200; sm.radial_segments = 24; sm.rings = 16; dome.mesh = sm
 	var ms := shader("sky", {"noise": noise}); ms.render_priority = -100; dome.material_override = ms; dome.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5); berlin.add_child(dome)
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 6400); pm.subdivide_depth = 32; pm.subdivide_width = 24; g.mesh = pm
-	var mg := shader("ground", {"noise": noise}); g.material_override = mg; beams.append(mg); berlin.add_child(g)
-	var mc := shader("city", {"noise": noise, "facade": tex("facade.png")}); beams.append(mc); berlin.add_child(model("city", mc))
+	var mg := ground_mat(); g.material_override = mg; beams.append(mg); berlin.add_child(g)
+	var mc := city_mat(); beams.append(mc); berlin.add_child(model("city", mc))
 	berlin.add_child(model("terminal", shader("terminal", {"noise": noise})))
 	# parked C-54s being unloaded, and coal trucks
-	var mp := plane_mat(1.0); var mt := mc
+	var mp := plane_mat(1.0); var mt := truck_mat(1.6)
 	for i in 6:
 		var a := deg_to_rad(-34 + i * 13.0); var p := Vector3(250 + 285 * cos(a), 3.4, -(760 + 285 * sin(a)))
 		var c := model("c54", mp); c.position = p; c.rotation.y = -PI / 2 + a + 0.0; berlin.add_child(c)
 		for k in 2:
-			var tr := model("truck", mt); tr.position = p + Vector3(-9 - k * 9, -3.4, 12 + k * 3); tr.rotation.y = 0.6 + k * 1.2; berlin.add_child(tr)
+			var tr := model("truck_far", mt); tr.position = p + Vector3(-9 - k * 9, -3.4, 12 + k * 3); tr.rotation.y = 0.6 + k * 1.2; berlin.add_child(tr)
 	for k in 5:
-		var tr := model("truck", mt); tr.position = Vector3(34 + k * 1.5, 0, -560 - k * 26); tr.rotation.y = PI; berlin.add_child(tr)
+		var tr := model("truck_far", mt); tr.position = Vector3(34 + k * 1.5, 0, -560 - k * 26); tr.rotation.y = PI; berlin.add_child(tr)
 	var c2 := model("c54", mp); c2.position = Vector3(68, 3.4, -640); c2.rotation.y = PI / 2 + 0.25; berlin.add_child(c2)
 	lights(); trees(); weather(noise)
+
+func ground_mat() -> ShaderMaterial: return shader("ground", {"noise": tex("noise.png"), "grass": tex("t_grass.jpg"), "dirt": tex("t_ground.jpg"), "stone": tex("t_asphalt.jpg")})
+func city_mat() -> ShaderMaterial: return shader("city", {"noise": tex("noise.png"), "facade": tex("facade.png"), "stone": tex("t_concrete.jpg"), "brick": tex("t_brick.jpg")})
+func truck_mat(lamps := 0.0) -> ShaderMaterial: return shader("truck", {"tex": tex("truck.jpg"), "lamps": lamps})
 
 func plane_mat(gr: float) -> ShaderMaterial:
 	return shader("plane", {"sky": tex("sky_moon.jpg"), "noise": tex("noise.png"), "star": tex("star.png"), "ground": gr})
@@ -218,6 +225,10 @@ func build_sky_scene() -> void:
 	var dome := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 4000; sm.height = 8000; sm.radial_segments = 48; sm.rings = 32; dome.mesh = sm
 	dome.material_override = shader("pano", {"tex": tex("sky_moon.jpg"), "noise": tex("noise.png")}); dome.name = "dome"; sky_scene.add_child(dome)
 	c54 = model("c54", plane_mat(0.0)); sky_scene.add_child(c54)
+	dress_plane(c54)
+
+func dress_plane(c54: Node3D) -> void:
+	# spinning propellers and navigation lights
 	var q := QuadMesh.new(); q.size = Vector2(4.1, 4.1)
 	for p in [Vector3(4.75, -0.82, -5.75), Vector3(-4.75, -0.82, -5.75), Vector3(9.6, -0.27, -4.85), Vector3(-9.6, -0.27, -4.85)]:
 		var d := MeshInstance3D.new(); d.mesh = q; d.position = p; d.material_override = shader("prop", {"ph": p.x}); c54.add_child(d)
@@ -378,6 +389,7 @@ func quality(dt: float) -> void:
 	fps_acc += dt; fps_n += 1
 	if fps_acc > 1.5:
 		var f := fps_n / fps_acc; fps_acc = 0; fps_n = 0
+		if f < 25 and res <= res_min + 0.01 and sun.directional_shadow_max_distance > 5.0: slow_n += 1; sun.directional_shadow_max_distance = 34.0 if slow_n < 3 else 4.0   # last resort: give up most shadows
 		if f < 27 and res > res_min: res = max(res_min, res - 0.1)
 		elif f > 55 and res < 0.95: res += 0.05
 		glass.set_shader_parameter("detail", 0.0 if res < 0.5 else 1.0)
