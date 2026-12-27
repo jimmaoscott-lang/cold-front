@@ -18,9 +18,9 @@ const WORDS := {
 	"fl1": ["Advisor", "There are three air routes into the city, each 20 miles wide. The Soviets agreed to them in writing."],
 	"fl2": ["Advisor", "If they want to stop us, they will have to shoot first."],
 	"fl3": ["", "Truman chose to stay, and to do it without starting a war. The Berlin Airlift began."],
-	"l1": ["Loading officer", "Welcome to Rhein-Main Air Base. Your plane carries 10 tons. You decide what goes on it."],
-	"l2": ["Loading officer", "Coal for heat and power. Flour for bread. Medicine for the hospitals."],
-	"l3": ["Loading officer", "That is 10 tons. Close her up and get in line."],
+	"l1": ["Captain Scott", "Captain Scott here. Welcome to Rhein-Main Air Base. Your plane carries 10 tons. You decide what goes on it."],
+	"l2": ["Captain Scott", "Coal for heat and power. Flour for bread. Medicine for the hospitals."],
+	"l3": ["Captain Scott", "That is 10 tons. Close her up and get in line."],
 	"l4": ["", "In the real airlift, about two thirds of the weight was coal."],
 	"v1": ["Co-pilot", "We're in the corridor. It's 20 miles wide, and the Soviets are watching. Keep us in the middle."],
 	"v7": ["Co-pilot", "There's a plane every three minutes, day and night. Miss your spot, and you mess up the whole line."],
@@ -35,12 +35,13 @@ const WORDS := {
 	"v6": ["Co-pilot", "There it is. Berlin."],
 	"k1": ["Co-pilot", "See those kids by the fence? They watch us land all day. They never beg."],
 	"k2": ["Co-pilot", "I've got some gum and candy bars. We could tie them to handkerchiefs, like little parachutes."],
-	"k3": ["Co-pilot", "It's against the rules, though. Your call."],
+	"k3": ["Co-pilot", "It's against the rules, though. Captain Scott would have a fit. Your call."],
 	"k4": ["Co-pilot", "Wiggle the wings, so they know it's us!"],
 	"k5": ["Berlin child", "Look! Look! He's wiggling his wings!"],
 	"k6": ["", "You were not alone. A pilot named Gail Halvorsen did this first. His boss was angry, until the newspapers loved it."],
 	"k6b": ["", "You followed orders. But a pilot named Gail Halvorsen did it anyway. His boss was angry, until the newspapers loved it."],
 	"k7": ["", "Soon it was official. Crews dropped more than 20 tons of candy, and many Berliners began to see old enemies as friends."],
+	"r1": ["Captain Scott", "Good flying. Now put your name on that report and turn it in."],
 	"w1": ["", "Now it is November. Winter is coming, and so is the fog. The planes cannot stop."],
 	"s1": ["", "That night, your cargo goes to work."],
 	"sc1": ["", "Your coal keeps the power on. Windows light up across the neighborhood."],
@@ -131,7 +132,7 @@ var cap_time := 0.0
 
 func _ready() -> void:
 	for k in WORDS: LINES[k] = WORDS[k]
-	super()
+	super(); load_seen()
 	build_room(); build_street(); build_ramp(); build_kids(); build_yaks(); build_more_ui(); build_more_audio()
 	for n in [room, street, ramp]: n.visible = false
 	go_title()
@@ -366,8 +367,20 @@ func set_pano(n: String, d: bool) -> void:
 		var m := c.material_override as ShaderMaterial
 		if m and m.shader.resource_path.ends_with("/plane.gdshader"): m.set_shader_parameter("sky", tex(n)); m.set_shader_parameter("expo", 0.66 if d else 1.0); m.set_shader_parameter("moon", Vector3(0.62, 0.42, -0.66) if d else Vector3(0.52, 0.42, -0.744)); m.set_shader_parameter("key", Color(1, 0.95, 0.85) if d else Color(0.63, 0.68, 0.75))
 
+func allow_skip() -> void: skip_b.visible = seen.has(part)     # Skip appears only after this part has been finished once
+var seen: Array = []
+func load_seen() -> void:
+	if not OS.has_feature("web"): return
+	var d = JSON.parse_string(str(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('coldfront_seen')||'[]'}catch(e){return '[]'}})()", true)))
+	if d is Array: seen = d
+func finished(p: String) -> void:
+	if p in ["title", "done"] or seen.has(p): return
+	seen.append(p)
+	if OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem('coldfront_seen'," + JSON.stringify(JSON.stringify(seen)) + ")}catch(e){}", true)
+
 func start_part(p: String) -> void:
-	part = p; hide_all(); state = "cut"; clock = 0; fade.color.a = 1; fade_to = 0; skip_b.show(); tries = 0; save()
+	finished(part)
+	part = p; hide_all(); state = "cut"; clock = 0; fade.color.a = 1; fade_to = 0; allow_skip(); tries = 0; save()
 	if not log_.has("cargo"): log_["cargo"] = {"coal": 6, "flour": 3, "med": 1}
 	match p:
 		"brief": part_brief()
@@ -427,7 +440,7 @@ func choose(prompt: String, opts: Array, aud := "", secs := 0.0, wide := false) 
 			timer_bar.value = end - t
 			if t > end: picked = 0
 		await get_tree().process_frame
-	if r == run: play("click"); voice.stop(); panel.hide(); skip_b.show(); keys_n = 0
+	if r == run: play("click"); voice.stop(); panel.hide(); allow_skip(); keys_n = 0
 	return picked
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -496,7 +509,7 @@ func part_cargo() -> void:
 	skipping = false; cargo_panel(); mark("cargo_ui"); loaded = false
 	while not loaded and r == run: await get_tree().process_frame
 	if r != run: return
-	panel.hide(); skip_b.show(); log_["cargo"] = cargo.duplicate(); play("thud"); cam(shot_pos(), shot_look(), W + Vector3(-13, 2.0, 1.0), W + Vector3(-1.0, 3.6, 4.0), 5.0, 50); await line("l3"); if r != run: return
+	panel.hide(); allow_skip(); log_["cargo"] = cargo.duplicate(); play("thud"); cam(shot_pos(), shot_look(), W + Vector3(-13, 2.0, 1.0), W + Vector3(-1.0, 3.6, 4.0), 5.0, 50); await line("l3"); if r != run: return
 	await line("l4"); if r != run: return
 	await blackout(); if r != run: return
 	start_part("lane")
@@ -619,7 +632,7 @@ func big_tip(s: String) -> void: ptitle(s, 560); panel.show(); panel.reset_size(
 
 func ground_shot(drop: bool, r: int) -> void:
 	await blackout(); if r != run: return
-	state = "ground"; cockpit.visible = false; trees_node.visible = false; ccam.transform = Transform3D(); skip_b.show(); snd_mode = "field"; over_berlin.visible = true; pass_t = 0.0; pass_drop = drop; pass_n = 0; var K := kids_root.position
+	state = "ground"; cockpit.visible = false; trees_node.visible = false; ccam.transform = Transform3D(); allow_skip(); snd_mode = "field"; over_berlin.visible = true; pass_t = 0.0; pass_drop = drop; pass_n = 0; var K := kids_root.position
 	cam(K + Vector3(1.6, 1.55, -9.5), K + Vector3(-1.0, 6.2, 8), K + Vector3(0.6, 1.7, -8.2), K + Vector3(-3.0, 7.0, 7), 9.0, 58)
 	if drop: say("k5")
 	await wait(3.0); set_kids(drop); play("flyby"); await wait(0.5); mark("overhead"); await wait(1.6); mark("chutes"); await wait(2.4); if r != run: return
@@ -721,10 +734,10 @@ func report(nm: String) -> String:
 func show_results() -> void:
 	skip_b.hide(); ptitle("Mission complete.  %d of %d questions correct" % [log_["score"], QUIZ.size()], 820.0)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); pbox.add_child(h); h.add_child(label("Your name:", 27, true)); var n := LineEdit.new(); n.custom_minimum_size = Vector2(380, 46); n.add_theme_font_override("font", f_m); n.add_theme_font_size_override("font_size", 26); n.max_length = 40; n.placeholder_text = "Type your name here"; n.add_theme_stylebox_override("normal", sbox(Color(0.90, 0.92, 0.95), 6, 9)); n.add_theme_stylebox_override("focus", sbox(Color(1, 1, 1), 6, 9)); n.add_theme_color_override("font_color", Color(0.06, 0.08, 0.12)); n.add_theme_color_override("font_placeholder_color", Color(0.35, 0.40, 0.48)); n.add_theme_color_override("caret_color", Color(0.06, 0.08, 0.12)); h.add_child(n)
-	var x := TextEdit.new(); x.text = report(""); x.editable = false; x.custom_minimum_size = Vector2(820, 300); x.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; x.add_theme_font_override("font", f_m); x.add_theme_font_size_override("font_size", 21); x.add_theme_color_override("font_readonly_color", Color(0.90, 0.93, 0.97)); x.add_theme_stylebox_override("read_only", sbox(Color(0.07, 0.10, 0.15), 6, 10)); pbox.add_child(x); n.text_changed.connect(func(s): x.text = report(s))
-	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 14); pbox.add_child(h2); var b := button("Copy my results", true); h2.add_child(b); var msg := label("Then paste them into Google Classroom.", 25); h2.add_child(msg)
+	var x := TextEdit.new(); x.text = report(""); x.editable = false; x.custom_minimum_size = Vector2(820, 262); x.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; x.add_theme_font_override("font", f_m); x.add_theme_font_size_override("font_size", 21); x.add_theme_color_override("font_readonly_color", Color(0.90, 0.93, 0.97)); x.add_theme_stylebox_override("read_only", sbox(Color(0.07, 0.10, 0.15), 6, 10)); pbox.add_child(x); n.text_changed.connect(func(s): x.text = report(s))
+	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 14); pbox.add_child(h2); var cs := label("Captain Scott: " + LINES["r1"][1], 27, true, Color(0.96, 0.80, 0.50)); pbox.add_child(cs); pbox.move_child(cs, 1); var b := button("Copy my results", true); h2.add_child(b); var msg := label("Then paste them into Google Classroom.", 25); h2.add_child(msg)
 	b.pressed.connect(func(): DisplayServer.clipboard_set(x.text); msg.text = "Copied! Paste into Google Classroom. If that fails, select the text and press Ctrl+C."; msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; msg.custom_minimum_size.x = 540; play("chime"))
-	panel.show(); panel.reset_size(); part = "brief"; save(); part = "done"; mark("results")
+	panel.show(); panel.reset_size(); part = "brief"; save(); part = "done"; mark("results"); voice.stream = load("res://audio/r1.ogg"); voice.play(); last_talk = t + voice.stream.get_length()
 
 # ---------------------------------------------------------------- every frame
 
@@ -834,5 +847,5 @@ func auto_test() -> void:
 		elif state == "candy":
 			pad = Vector2.ZERO
 			if drop_ready: dropped = true
-		if part == "done": print("%6.1fs  finished" % (t - t0)); print(report("Test Student")); await snap(dir + "99_results.png", 0); break
+		if part == "done": print("%6.1fs  finished; parts seen: " % (t - t0), seen); print(report("Test Student")); await snap(dir + "99_results.png", 0); break
 	get_tree().quit()

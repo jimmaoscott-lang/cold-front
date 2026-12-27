@@ -14,6 +14,7 @@
 - All spoken lines are written for the game. They are not real quotations.
 - Maps are built from modern borders grouped to match 1948. Small border details differ, and the split of Baden-Württemberg between the American and French zones is approximate.
 - The map of NATO shows modern country borders, except that Germany is split.
+- Captain Scott is an invented character.
 - The street, bakery and hospital are invented. The city and airfields are simplified.
 - In the game, one crew flies the July candy drop and the November fog landing. Gail Halvorsen started the real candy drops in July 1948.
 - "Three choices" simplifies the options Truman's advisors discussed.

@@ -16,7 +16,7 @@ An Early Cold War game for high school US History, built in Godot 4.7.2 for Chro
 7. **The ending, 1949.** The blockade ends and NATO forms.
 8. **Two questions,** then results to copy into Google Classroom.
 
-Title screen options: read questions aloud (off by default) and extra time (off by default). Progress is saved in the student's browser after each part.
+Title screen options: read questions aloud (off by default) and extra time (off by default). The Skip button appears only after a student has finished that part once in the same browser. Progress is saved in the student's browser after each part.
 
 ## Turn on the student link (GitHub Pages)
 1. Open **Settings**, then **Pages**.
