@@ -55,6 +55,7 @@ var pad := Vector2.ZERO
 var sound_on := true
 var demo := false
 var fade_to := 0.0
+var line_t := {}            # when each spoken line started
 var res_min := 0.45
 var trees_node: Node3D
 var rain_node: Node3D
@@ -353,7 +354,7 @@ func talk() -> void:
 	if queue.is_empty():
 		if cap_box.visible and t - last_talk > 0.7: cap_box.hide()
 		return
-	var k: String = queue.pop_front(); voice.stream = load("res://audio/%s.ogg" % k); voice.play(); last_talk = t + voice.stream.get_length()
+	var k: String = queue.pop_front(); voice.stream = load("res://audio/%s.ogg" % k); voice.play(); last_talk = t + voice.stream.get_length(); line_t[k] = t
 	var who: String = LINES[k][0]; cap.text = ("[color=#f2c777][b]%s:[/b][/color] " % who if who != "" else "") + LINES[k][1]; cap_box.show()
 
 # ---------------------------------------------------------------- every frame

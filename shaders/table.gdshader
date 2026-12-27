@@ -7,6 +7,9 @@ uniform sampler2D map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D ov1 : filter_linear; uniform sampler2D ov2 : filter_linear; uniform sampler2D idx : filter_nearest;
 uniform int kind = 0;    // 0 wood, 1 Germany, 2 Berlin, 3 North Atlantic, 4 painted piece
 uniform vec4 paint : source_color = vec4(0.5,0.03,0.02,1.0);
+uniform sampler2D zones : filter_linear; uniform sampler2D routes : filter_linear;
+uniform float us=0.0; uniform float uk=0.0; uniform float fr=0.0; uniform float su=0.0;   // zone highlights
+uniform float air1=0.0; uniform float air2=0.0; uniform float air3=0.0; uniform float wide=0.0; uniform float one=0.0; uniform float all_=0.0;
 uniform float block=0.0; uniform float air=0.0; uniform float west=0.0; uniform float fall=0.0; uniform float red=0.0; uniform float nato=0.0;
 varying vec3 wp; varying vec3 wn;
 void vertex(){ wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); }
@@ -20,10 +23,14 @@ void fragment(){
 		if(kind==1){ vec3 o=texture(ov1,UV).rgb; vec3 p=texture(ov2,UV).rgb; // image channels: r=soviet g=west berlin b=progress / r=band g=blockade
 			float pul=0.65+0.35*sin(TIME*4.0);
 			a=mix(a,vec3(0.60,0.02,0.015),smoothstep(0.3,0.6,p.g)*step(0.7,p.g)*block); a=mix(a,vec3(0.55,0.05,0.03),smoothstep(0.2,0.4,p.g)*(1.0-step(0.7,p.g))*block*0.8);
-			float on=smoothstep(o.b-0.02,o.b+0.02,air*1.1)*smoothstep(0.35,0.65,p.r)*step(0.01,air); a=mix(a,vec3(0.16,0.36,0.62),on*0.62); glow+=vec3(0.05,0.16,0.34)*on*(0.6+0.4*sin(TIME*5.0-o.b*30.0));
+			vec3 z=texture(zones,UV).rgb; float hi=clamp(z.r*us+z.g*uk+z.b*fr+o.r*su,0.0,1.0); float any=max(max(us,uk),max(fr,su));
+			vec3 e=fwidth(z)+vec3(fwidth(o.r)); float edge=clamp((e.r*us+e.g*uk+e.b*fr+fwidth(o.r)*su)*1.2,0.0,1.0);
+			a*=mix(1.0,0.34,any*(1.0-hi)); glow+=(a*0.55+vec3(0.10,0.085,0.05))*hi*(0.8+0.2*sin(TIME*5.0))+vec3(0.9,0.75,0.4)*edge*0.5;
+			vec3 rt=smoothstep(vec3(0.35),vec3(0.65),texture(routes,UV).rgb)*smoothstep(vec3(o.b-0.02),vec3(o.b+0.02),vec3(air1,air2,air3)*1.1)*step(vec3(0.01),vec3(air1,air2,air3));
+			float on=max(rt.r,max(rt.g,rt.b)); glow+=vec3(0.10,0.24,0.44)*on*wide; a=mix(a,vec3(0.16,0.36,0.62),on*0.62); glow+=vec3(0.05,0.16,0.34)*on*(0.6+0.4*sin(TIME*5.0-o.b*30.0));
 			glow+=vec3(0.75,0.52,0.12)*o.g*west*pul; a=mix(a,vec3(0.50,0.03,0.02),o.g*fall); a=mix(a,a*vec3(1.25,0.55,0.5),o.r*red*pul); }
-		if(kind==2){ float w=texture(ov1,UV).r; glow+=a*w*west*(0.45+0.25*sin(TIME*4.0)); a=mix(a,vec3(0.50,0.05,0.035)*(0.6+dot(a,vec3(0.5))),w*fall); a*=1.0-0.35*(1.0-w)*west; }
-		if(kind==3){ float i=floor(texture(idx,UV).g*255.0/20.0+0.5); float on=step(0.5,i)*step(i,nato); a=mix(a,vec3(0.10,0.30,0.62),on*0.82); glow+=vec3(0.06,0.16,0.36)*on*(0.45+1.6*exp(-max(nato-i,0.0)*0.8)); }
+		if(kind==2){ vec3 z=texture(zones,UV).rgb; float hi=clamp(z.r*us+z.g*uk+z.b*fr,0.0,1.0); float any=max(us,max(uk,fr)); a*=mix(1.0,0.34,any*(1.0-hi)); glow+=(a*0.75+vec3(0.10,0.085,0.05))*hi; float w=texture(ov1,UV).r; glow+=a*w*west*(0.45+0.25*sin(TIME*4.0)); a=mix(a,vec3(0.50,0.05,0.035)*(0.6+dot(a,vec3(0.5))),w*fall); a*=1.0-0.35*(1.0-w)*west; }
+		if(kind==3){ float i=floor(texture(idx,UV).g*255.0/20.0+0.5); float on=step(0.5,i)*step(i,nato); a=mix(a,vec3(0.10,0.30,0.62),on*0.82); glow+=vec3(0.75,0.55,0.18)*(step(3.5,i)*step(i,4.5)*one+on*all_*(0.55+0.45*sin(TIME*6.0))*0.55); glow+=vec3(0.06,0.16,0.36)*on*(0.45+1.6*exp(-max(nato-i,0.0)*0.8)); }
 		gloss=0.05;
 	}
 	vec3 c=a*L+glow*(0.35+L*0.35); vec3 R=reflect(-V,vec3(0.0,1.0,0.0)); 

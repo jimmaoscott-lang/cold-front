@@ -20,7 +20,7 @@ window.fetch=async(u,o)=>{
 const $=i=>document.getElementById(i),say=t=>{$('msg').textContent=t};
 const missing=Engine.getMissingFeatures({threads:false});
 if(missing.length)say('This browser is missing: '+missing.join(', '));
-else new Engine({args:[],canvasResizePolicy:2,executable:'coldfront',focusCanvas:true,ensureCrossOriginIsolationHeaders:false,fileSizes:{"coldfront.pck":12869640,"coldfront.wasm":39514754},gdextensionLibs:[]})
+else new Engine({args:[],canvasResizePolicy:2,executable:'coldfront',focusCanvas:true,ensureCrossOriginIsolationHeaders:false,fileSizes:{"coldfront.pck":13219352,"coldfront.wasm":39514754},gdextensionLibs:[]})
  .startGame({onProgress(a,b){if(b>0){const p=Math.min(100,100*a/b);$('fill').style.width=p+'%';if(p>=99)say('Starting…')}}})
  .then(()=>$('load').remove(),e=>say('The game could not start: '+(e.message||e)));
 }</script></body></html>

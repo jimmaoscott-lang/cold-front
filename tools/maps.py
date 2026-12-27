@@ -105,6 +105,12 @@ def blk(q):
     for r in ROADS:
         x,y=q.p(*r[0]);d=21;q.g.move_to(x-d,y-d);q.g.line_to(x+d,y+d);q.g.move_to(x+d,y-d);q.g.line_to(x-d,y+d);q.g.stroke()
 block=gray(blk)
+zone=[gray(lambda q,k=k:q.fill(Z[k],(1,1,1))) for k in('FR','UK','US')];cv2.imwrite(O+'map_zone.png',np.dstack(zone))
+def one(i):
+    def f(q):
+        a,b=AIR[i];q.g.move_to(*q.p(*a));q.g.line_to(*q.p(*b));q.g.set_source_rgb(1,1,1);q.g.set_line_width(32/(111.32*math.cos(math.radians(51.75)))/(E[2]-E[0])*q.W);q.g.stroke()
+    return gray(f)
+cv2.imwrite(O+'map_air.png',np.dstack([one(2),one(1),one(0)]))
 cv2.imwrite(O+'map_ov1.png',np.dstack([prog.astype(np.uint8),west,soviet]));cv2.imwrite(O+'map_ov2.png',np.dstack([np.zeros_like(band),block,band]))
 json.dump(dict(air=[[Map(1,1,E).p(*q) for q in a] for a in AIR],roads=[[Map(1,1,E).p(*q) for q in r] for r in ROADS],berlin=Map(1,1,E).p(13.38,52.5)),open('map.json','w'));print(open('map.json').read())
 # ---------- Berlin sector card
@@ -118,6 +124,8 @@ m.txt('BRITISH',13.20,52.515,50,sp=3);m.txt('FRENCH',13.30,52.592,48,sp=3);m.txt
 X,Y=m.p(13.402,52.473);g.arc(X,Y,9,0,7);g.set_source_rgb(*INK);g.fill();m.txt('Tempelhof',X,Y-26,34,raw=True,halo=(.86,.72,.40))
 g.rectangle(16,16,992,992);g.set_source_rgba(*INK,.8);g.set_line_width(5);g.stroke();m.txt('BERLIN',190,86,84,raw=True,sp=8);m.txt('Sectors, 1948',190,142,38,raw=True,bold=False)
 cv2.imwrite(O+'map_berlin.jpg',paper(m.arr(),(2,2),90),[1,90]);wm=Map(512,512,EB);wm.g.set_source_rgb(0,0,0);wm.g.paint();wm.fill(WB,(1,1,1));cv2.imwrite(O+'map_berlin_ov.png',wm.arr()[...,:3])
+def bzk(k):q=Map(512,512,EB);q.g.set_source_rgb(0,0,0);q.g.paint();q.fill(B[k],(1,1,1));return q.arr()[...,1]
+cv2.imwrite(O+'map_berlin_zone.png',np.dstack([bzk(k) for k in('FR','UK','US')]))
 # ---------- North Atlantic
 la0,lo0=math.radians(50),math.radians(-32)
 def prj(x,y,z=None):

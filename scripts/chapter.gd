@@ -6,7 +6,7 @@ extends "res://scripts/flight.gd"
 # ---------------------------------------------------------------- words a teacher may want to edit
 
 const WORDS := {
-	"b1": ["", "June 24, 1948. World War II is over, and the winners have split Germany into four zones."],
+	"b1": ["", "June 24, 1948. World War II is over. The winners have split Germany into four zones: American, British, French, and Soviet."],
 	"b2": ["", "The Soviets control the east. Berlin sits deep inside their zone, about 100 miles from help."],
 	"b3": ["", "The city is split too. The Americans, British, and French hold the western half."],
 	"b4": ["", "Now the Soviets want them out. They block every road, every rail line, and every canal into West Berlin."],
@@ -62,6 +62,8 @@ const QUIZ := [
 	["q2", "What did the countries that formed NATO promise?", ["An attack on one member is an attack on all.", "Every member would share one army and one president.", "No member would ever trade with the Soviets.", "Germany would stay split into four zones."],
 		"NATO was a promise to defend each other, so the Soviets would think twice."],
 ]
+# Seconds into each line when a key word is spoken. tools/vo5.py works these out. If a line is re-recorded, update it here.
+const CUES := {"b1": [8.57, 9.21, 10.04, 10.89], "b2": [0.35, 2.2, 4.26], "b3": [2.24, 2.72, 3.47, 4.5], "b4": [2.75, 3.54, 5.02, 5.69], "lv1": [1.03], "fl1": [0.75, 1.04, 1.62, 2.4], "l1": [5.11], "l2": [0, 2.04, 3.63], "e2": [1.28, 3.3, 5.21, 6.23]}
 const COAL_GOAL := 5      # tons that count as "enough" in the street scene
 const FLOUR_GOAL := 2
 const MED_GOAL := 1
@@ -94,6 +96,7 @@ var ypaths := [null, null]
 var kids: Array = []
 var chutes: Array = []
 var cargo := {"coal": 0, "flour": 0, "med": 0}
+var cargo_mats := {}
 var cargo_nodes := {"coal": [], "flour": [], "med": []}
 var flying: Array = []
 var ramp_plane: Node3D
@@ -179,11 +182,15 @@ func build_room() -> void:
 	var base := {"light": tex("room_light.jpg"), "noise": tex("noise.png")}
 	room.add_child(model("room", shader("room", {"tex": tex("room.jpg")})))
 	room.add_child(flat(Vector2(3.56, 2.58), Vector3(0, 0.0012, 0), shader("table", base)))
-	m_map = shader("table", base); m_map.set_shader_parameter("kind", 1); m_map.set_shader_parameter("map", tex("map_germany.jpg")); m_map.set_shader_parameter("ov1", tex("map_ov1.png")); m_map.set_shader_parameter("ov2", tex("map_ov2.png"))
-	m_card = shader("table", base); m_card.set_shader_parameter("kind", 2); m_card.set_shader_parameter("map", tex("map_berlin.jpg")); m_card.set_shader_parameter("ov1", tex("map_berlin_ov.png"))
+	m_map = shader("table", base); m_map.set_shader_parameter("kind", 1); m_map.set_shader_parameter("map", tex("map_germany.jpg")); m_map.set_shader_parameter("ov1", tex("map_ov1.png")); m_map.set_shader_parameter("ov2", tex("map_ov2.png")); m_map.set_shader_parameter("zones", tex("map_zone.png")); m_map.set_shader_parameter("routes", tex("map_air.png"))
+	m_card = shader("table", base); m_card.set_shader_parameter("kind", 2); m_card.set_shader_parameter("map", tex("map_berlin.jpg")); m_card.set_shader_parameter("ov1", tex("map_berlin_ov.png")); m_card.set_shader_parameter("zones", tex("map_berlin_zone.png"))
 	m_nato = shader("table", base); m_nato.set_shader_parameter("kind", 3); m_nato.set_shader_parameter("map", tex("map_nato.jpg")); m_nato.set_shader_parameter("idx", tex("map_nato_ov.png"))
 	map_plane = flat(Vector2(2.0, 2.0), Vector3(-0.15, 0.004, 0), m_map); card_plane = flat(Vector2(0.66, 0.66), Vector3(1.29, 0.005, -0.12), m_card, -0.07); nato_plane = flat(Vector2(2.42, 1.472), Vector3(0.02, 0.008, 0.12), m_nato, 0.012)
 	for x in [map_plane, card_plane, nato_plane]: room.add_child(x)
+	# pointers that appear with the words: a ring on Berlin, a distance line, a corridor label
+	ring = shader("ring"); ring.render_priority = 3; room.add_child(flat(Vector2(0.42, 0.42), tab(Vector2(0.763, 0.381)) + Vector3(0, 0.006, 0), ring))
+	var ma := tab(Vector2(0.534, 0.425)); var mb := tab(Vector2(0.752, 0.384)); mile_bar = MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.011, 0.002, ma.distance_to(mb)); mile_bar.mesh = bx; mile_bar.material_override = shader("needle", {"bar": 1.0}); room.add_child(mile_bar); mile_bar.look_at_from_position((ma + mb) / 2 + Vector3(0, 0.004, 0), mb + Vector3(0, 0.004, 0), Vector3.UP)
+	mile_txt = flat_text("100 miles", (ma + mb) / 2 + Vector3(-0.01, 0.012, 0.058), 0.085); wide_txt = flat_text("20 miles wide", tab(Vector2(0.50, 0.66)) + Vector3(0, 0.012, 0), 0.075)
 	var mp: Array = [[Vector2(0.438, 0.206), Vector2(0.763, 0.376)], [Vector2(0.359, 0.416), Vector2(0.763, 0.381)], [Vector2(0.307, 0.760), Vector2(0.763, 0.387)]]
 	var pm := shader("plane", {"sky": tex("sky_moon.jpg"), "noise": tex("noise.png"), "star": tex("star.png"), "ground": 0.0, "moon": Vector3(-0.2, 0.95, 0.1).normalized(), "key": Color(1.0, 0.86, 0.66)})
 	for r in mp:
@@ -202,6 +209,12 @@ func build_room() -> void:
 	for i in 3:
 		var b := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.012; cy.bottom_radius = 0.021; cy.height = 0.045; b.mesh = cy; b.material_override = red; b.position = tab(Vector2(0.590 + 0.004 * i, 0.412 + 0.022 * i)) + Vector3(0, 0.024, 0); room.add_child(b); toy_trucks.append(b)
 
+var ring: ShaderMaterial
+var mile_bar: MeshInstance3D
+var mile_txt: Label3D
+var wide_txt: Label3D
+func flat_text(s: String, p: Vector3, size: float) -> Label3D:
+	var l := sign_(s, p, 0.0, size, Color(1.0, 0.88, 0.55)); l.rotation.x = -PI / 2; l.outline_size = 26; l.outline_modulate = Color(0.10, 0.05, 0.02); l.render_priority = 5; l.outline_render_priority = 4; room.add_child(l); return l
 func tab(uv: Vector2) -> Vector3: return Vector3(-0.15 + (uv.x - 0.5) * 2.0, 0.005, (uv.y - 0.5) * 2.0)
 func blob(s: float, a: float) -> MeshInstance3D: return flat(Vector2(s, s), Vector3(0, 0.002, 0), shader("blob", {"col": Color(0, 0, 0, a)}))
 
@@ -274,7 +287,7 @@ func build_ramp() -> void:
 	# the pile: 10 tons of each could be chosen, so show 10 pieces of each kind
 	var kinds := {"coal": [0, Vector3(-8.6, 0, 2.4)], "flour": [1, Vector3(-8.4, 0, 5.7)], "med": [2, Vector3(-8.6, 0, 9.0)]}
 	for k in kinds:
-		var m := shader("prop_item", {"tex": tex("cargo.png"), "cell": float(kinds[k][0])}); var c: Vector3 = kinds[k][1]
+		var m := shader("prop_item", {"tex": tex("cargo.png"), "cell": float(kinds[k][0])}); cargo_mats[k] = m; var c: Vector3 = kinds[k][1]
 		ramp.add_child(flat(Vector2(3.2, 4.4), c + Vector3(0, 0.03, 0), shader("blob", {"col": Color(0, 0, 0, 0.6)})))
 		for i in 10:
 			var src: Node3D = load("res://models/props.glb").instantiate(); var o: MeshInstance3D = src.find_child(k, true, false); o.get_parent().remove_child(o); o.owner = null; src.queue_free(); o.material_override = m
@@ -379,7 +392,7 @@ func finished(p: String) -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem('coldfront_seen'," + JSON.stringify(JSON.stringify(seen)) + ")}catch(e){}", true)
 
 func start_part(p: String) -> void:
-	finished(part)
+	finished(part); line_t = {}
 	part = p; hide_all(); state = "cut"; clock = 0; fade.color.a = 1; fade_to = 0; allow_skip(); tries = 0; save()
 	if not log_.has("cargo"): log_["cargo"] = {"coal": 6, "flour": 3, "med": 1}
 	match p:
@@ -406,6 +419,23 @@ func line(k: String, pad_ := 0.25) -> void:
 	say(k); var r := run
 	while (queue.size() > 0 or talking()) and r == run and not skipping: await get_tree().process_frame
 	await wait(pad_)
+func at(k: String, i: int) -> void:
+	# wait until word number i of line k is being spoken
+	var r := run
+	while r == run and not skipping and (not line_t.has(k) or t < line_t[k] + CUES[k][i]): await get_tree().process_frame
+func rest(pad_ := 0.25) -> void:
+	# wait for the current line to finish
+	var r := run
+	while (queue.size() > 0 or talking()) and r == run and not skipping: await get_tree().process_frame
+	await wait(pad_)
+func glow_on(m: ShaderMaterial, p: String) -> void: slide(m, p, 0.0, 1.0, 0.25)
+func glow_off(m: ShaderMaterial, L: Array) -> void:
+	for p in L: slide(m, p, float(m.get_shader_parameter(p)) if m.get_shader_parameter(p) != null else 0.0, 0.0, 0.4)
+func only_zone(m: ShaderMaterial, p: String) -> void:
+	# light one zone and let the last one dim
+	for q in ["us", "uk", "fr", "su"]:
+		var now = m.get_shader_parameter(q); if q != p and now != null and float(now) > 0.0: slide(m, q, float(now), 0.0, 0.25)
+	glow_on(m, p); play("click")
 func blackout() -> void:
 	fade_to = 1.0; var e := t + 0.45
 	while t < e: await get_tree().process_frame
@@ -450,6 +480,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 # ---------------------------------------------------------------- 1. briefing
 
 func reset_table() -> void:
+	for k in ["us", "uk", "fr", "su", "air1", "air2", "air3", "wide", "one", "all_"]:
+		for m in [m_map, m_card, m_nato]: m.set_shader_parameter(k, 0.0)
+	for q in [mile_bar, mile_txt, wide_txt]: q.visible = false
+	ring.set_shader_parameter("on", 0.0)
 	for k in ["block", "air", "west", "fall", "red"]: m_map.set_shader_parameter(k, 0.0); m_card.set_shader_parameter(k, 0.0)
 	for q in toys: q.n.visible = false; q.s.visible = false
 	for q in toy_trucks: q.visible = false
@@ -461,22 +495,38 @@ var trucks_go := -1.0
 func part_brief() -> void:
 	var r := run; env("night"); only(room); reset_table(); music("m_tension", -14); snd_mode = "room"
 	show_card("The White House", "June 24, 1948")
-	cam(Vector3(-0.75, 0.62, 1.55), Vector3(-0.45, 0.0, 0.25), Vector3(0.1, 1.62, 1.72), Vector3(0.05, 0, 0.12), 11.0); await line("b1"); if r != run: return
-	slide(m_map, "red", 0, 0.8, 1.0); cam(Vector3(0.05, 1.5, 1.35), Vector3(0.05, 0, 0.08), Vector3(0.38, 0.78, 0.62), Vector3(0.36, 0, -0.10), 6.0); await line("b2"); if r != run: return
-	slide(m_map, "red", 0.8, 0, 0.6); slide(m_card, "west", 0, 1, 1.2); slide(m_map, "west", 0, 1, 1.0); cam(Vector3(0.62, 0.85, 0.62), Vector3(0.75, 0, -0.10), Vector3(1.20, 0.80, 0.50), Vector3(1.24, 0, -0.06), 3.5); await line("b3"); if r != run: return
-	cam(Vector3(0.7, 0.9, 0.95), Vector3(0.3, 0, 0.0), Vector3(0.08, 0.86, 0.92), Vector3(0.06, 0, 0.10), 3.0); say("b4"); await wait(1.6); if r != run: return
-	slide(m_map, "block", 0, 1, 2.4)
+	cam(Vector3(-0.75, 0.62, 1.55), Vector3(-0.45, 0.0, 0.25), Vector3(-0.12, 1.86, 1.36), Vector3(-0.12, 0, 0.16), 8.0); say("b1")
 	for i in 4:
+		await at("b1", i); if r != run: return
+		only_zone(m_map, ["us", "uk", "fr", "su"][i]); await wait(0.3); mark("zone%d" % i)
+	await rest(); if r != run: return
+	say("b2"); cam(shot_pos(), shot_look(), Vector3(0.22, 1.30, 1.05), Vector3(0.20, 0, 0.02), 2.4); await at("b2", 1); if r != run: return
+	glow_off(m_map, ["us", "uk", "fr", "su"]); ring.set_shader_parameter("on", 1.0); slide(m_map, "west", 0, 1, 0.4); play("click"); cam(shot_pos(), shot_look(), Vector3(0.30, 0.82, 0.66), Vector3(0.24, 0, -0.10), 3.2); await at("b2", 2); if r != run: return
+	mile_bar.visible = true; mile_txt.visible = true; play("click"); mark("miles"); await rest(); if r != run: return
+	mile_bar.visible = false; mile_txt.visible = false; ring.set_shader_parameter("on", 0.0); say("b3"); cam(shot_pos(), shot_look(), Vector3(1.20, 0.80, 0.50), Vector3(1.24, 0, -0.06), 2.0)
+	for i in 3:
+		await at("b3", i); if r != run: return
+		only_zone(m_card, ["us", "uk", "fr"][i]); await wait(0.3); mark("sector%d" % i)
+	await at("b3", 3); if r != run: return
+	glow_off(m_card, ["us", "uk", "fr"]); slide(m_card, "west", 0, 1, 0.4); play("click"); mark("west"); await rest(); if r != run: return
+	cam(Vector3(0.7, 0.9, 0.95), Vector3(0.3, 0, 0.0), Vector3(0.08, 0.86, 0.92), Vector3(0.06, 0, 0.10), 2.4); say("b4"); await at("b4", 0); if r != run: return
+	slide(m_map, "block", 0, 1, 2.6)
+	for i in 4:
+		await at("b4", i); if r != run: return
 		blocks[i].visible = true; anim["blk%d" % i] = [0.5, 0.005, t, 0.28, blocks[i], "y"]; await wait(0.28); if r != run: return
-		play("thud"); await wait(0.45); if r != run: return
+		play("thud")
+	await rest(); if r != run: return
+	ring.set_shader_parameter("on", 1.0)
 	await line("b5"); if r != run: return
+	ring.set_shader_parameter("on", 0.0)
 	mark("brief"); var first := -1; var done := [false, false]
 	while true:
 		cam(shot_pos(), shot_look(), Vector3(0.1, 1.38, 1.62), Vector3(0.1, 0, 0.32), 2.0)
 		var c := await choose("You advise President Truman. What should the United States do?" if first < 0 else "What else could the United States do?", ["Leave Berlin", "Send armed trucks", "Fly in supplies"], "q0"); if r != run: return
 		if first < 0: first = c; log_["truman"] = ["Leave Berlin", "Send armed trucks", "Fly in supplies"][c]
 		if c == 0:
-			cam(shot_pos(), shot_look(), Vector3(0.95, 0.95, 0.80), Vector3(0.88, 0, -0.08), 3.0); slide(m_map, "west", 1, 0, 2); slide(m_card, "west", 1, 0, 2); slide(m_map, "fall", 0, 1, 4); slide(m_card, "fall", 0, 1, 4); await line("lv1"); if r != run: return
+			cam(shot_pos(), shot_look(), Vector3(0.95, 0.95, 0.80), Vector3(0.88, 0, -0.08), 3.0); say("lv1"); await at("lv1", 0); if r != run: return
+			slide(m_map, "west", 1, 0, 1.4); slide(m_card, "west", 1, 0, 1.4); slide(m_map, "fall", 0, 1, 1.8); slide(m_card, "fall", 0, 1, 1.8); await rest(); if r != run: return
 			mark("leave"); await line("lv2"); if r != run: return
 			slide(m_map, "fall", 1, 0, 1); slide(m_card, "fall", 1, 0, 1); slide(m_map, "west", 0, 1, 1)
 		elif c == 1:
@@ -487,9 +537,14 @@ func part_brief() -> void:
 			for q in toy_trucks: q.visible = false
 			trucks_go = -1
 		else: break
-	fly_toys = true
+	slide(m_map, "block", 1, 0.35, 2); music("m_hope", -13); cam(shot_pos(), shot_look(), Vector3(-0.05, 0.98, 1.05), Vector3(0.02, 0, 0.08), 3.0); say("fl1")
+	for i in 3:
+		await at("fl1", i); if r != run: return
+		slide(m_map, "air%d" % (i + 1), 0, 1, 1.0); play("whoosh")
+	await at("fl1", 3); if r != run: return
+	slide(m_map, "wide", 0, 1, 0.3); wide_txt.visible = true; play("click"); await wait(0.6); mark("wide"); await rest(); if r != run: return
+	slide(m_map, "wide", 1, 0, 0.4); wide_txt.visible = false; fly_toys = true
 	for q in toys: q.n.visible = true; q.s.visible = true
-	slide(m_map, "air", 0, 1, 5.5); slide(m_map, "block", 1, 0.35, 2); music("m_hope", -13); cam(shot_pos(), shot_look(), Vector3(-0.05, 0.78, 0.92), Vector3(0.05, 0, 0.0), 5.5); await line("fl1"); if r != run: return
 	mark("airlift"); cam(shot_pos(), shot_look(), Vector3(0.02, 0.40, 0.52), Vector3(0.22, 0.0, -0.08), 5.0); await line("fl2"); if r != run: return
 	cam(shot_pos(), shot_look(), Vector3(0.1, 1.55, 1.55), Vector3(0.1, 0, 0.1), 7.0); await line("fl3"); if r != run: return
 	await blackout(); if r != run: return
@@ -504,7 +559,13 @@ func part_cargo() -> void:
 		for o in cargo_nodes[k]: o.transform = o.get_meta("home"); o.visible = true; o.set_meta("f", null)
 	show_card("Rhein-Main Air Base", "West Germany, July 1948"); var W := ramp.position
 	cam(W + Vector3(-19, 1.6, -8), W + Vector3(0, 4.6, -4), W + Vector3(-18.6, 4.6, 7.6), W + Vector3(-2.0, 1.7, 9.6), 6.0, 50); await line("l1"); if r != run: return
-	mark("ramp"); await line("l2"); if r != run: return
+	mark("ramp"); say("l2")
+	for i in 3:
+		await at("l2", i); if r != run: return
+		for q in cargo_mats: slide(cargo_mats[q], "hi", 1.0 if q == ["coal", "flour", "med"][i - 1] and i > 0 else 0.0, 1.0 if q == ["coal", "flour", "med"][i] else 0.0, 0.3)
+		play("click"); mark("pile%d" % i); await wait(0.35)
+	await rest(); if r != run: return
+	for q in cargo_mats: slide(cargo_mats[q], "hi", 1.0 if q == "med" else 0.0, 0.0, 0.4)
 	if skipping: cam(shot.b, shot.lb, shot.b, shot.lb, 1.0, 50)
 	skipping = false; cargo_panel(); mark("cargo_ui"); loaded = false
 	while not loaded and r == run: await get_tree().process_frame
@@ -609,7 +670,7 @@ var cap_hold := false
 func set_kids(up: bool) -> void:
 	for k in kids: k.d.visible = not up; k.u.visible = up
 func part_candy() -> void:
-	var r := run; env("evening"); only(berlin, true); music("m_hope", -15); snd_mode = "fly"; state = "candy"; off = Vector2.ZERO; vel = Vector2.ZERO; bank = 0; pitch = 0; shake = 0; pos = Vector3(0, 0, 1800); dropped = false; drop_ready = false; wig = 0; wig_last = 0; over_berlin.visible = false; set_kids(false); skip_b.hide()
+	var r := run; env("evening"); only(berlin, true); music("m_hope", -15); snd_mode = "fly"; state = "candy"; off = Vector2.ZERO; vel = Vector2.ZERO; bank = 0; pitch = 0; shake = 0; pos = Vector3(0, 0, 2150); dropped = false; drop_ready = false; wig = 0; wig_last = 0; over_berlin.visible = false; set_kids(false); skip_b.hide()
 	for c in chutes: c.on = false; c.n.visible = false
 	show_card("Tempelhof Airport", "West Berlin, July 1948"); await line("k1"); if r != run: return
 	mark("candy_view"); await line("k2"); if r != run: return
@@ -702,8 +763,11 @@ func part_end() -> void:
 	show_card("The blockade ends", "May 12, 1949"); cam(W + Vector3(-2.2, 1.7, -3.5), W + Vector3(1.5, 3.4, -40), W + Vector3(-3.0, 2.3, -7.5), W + Vector3(1.8, 3.6, -40), 10.0, 56); await wait(0.6); await line("e1"); if r != run: return
 	mark("convoy"); await wait(2.4); if r != run: return
 	await blackout(); if r != run: return
-	state = "cut"; env("night"); only(room); reset_table(); nato_plane.visible = true; map_plane.visible = false; card_plane.visible = false; snd_mode = "room"; show_card("NATO", "Signed April 4, 1949"); cam(Vector3(-0.05, 1.95, 1.15), Vector3(0.0, 0, 0.26), Vector3(0.12, 1.66, 0.98), Vector3(0.10, 0, 0.20), 11.0, 46); say("e2"); await wait(1.6); if r != run: return
-	for i in 12: m_nato.set_shader_parameter("nato", float(i + 1)); play("click"); await wait(0.42); if r != run: return
+	state = "cut"; env("night"); only(room); reset_table(); nato_plane.visible = true; map_plane.visible = false; card_plane.visible = false; snd_mode = "room"; show_card("NATO", "Signed April 4, 1949"); cam(Vector3(-0.05, 1.95, 1.15), Vector3(0.0, 0, 0.26), Vector3(0.12, 1.66, 0.98), Vector3(0.10, 0, 0.20), 11.0, 46); say("e2"); await at("e2", 0); if r != run: return
+	for i in 12: m_nato.set_shader_parameter("nato", float(i + 1)); play("click"); await wait(0.15); if r != run: return
+	await at("e2", 1); if r != run: return
+	slide(m_nato, "one", 0, 1, 0.2); play("thud"); mark("one"); await at("e2", 2); if r != run: return
+	slide(m_nato, "one", 1, 0, 0.2); slide(m_nato, "all_", 0, 1, 0.3); play("chime"); await wait(0.4); mark("all"); if r != run: return
 	while (talking() or queue.size() > 0) and r == run and not skipping: await get_tree().process_frame
 	if r != run: return
 	mark("nato"); await wait(0.8); await blackout(); if r != run: return

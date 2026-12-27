@@ -34,4 +34,6 @@ Title screen options: read questions aloud (off by default) and extra time (off 
 | `audio`, `models`, `textures`, `shaders`, `fonts` | Sounds, 3D models and visual effects |
 | `tools` | The programs that made the models, maps, music and voices |
 
+Map and cargo highlights are timed to the spoken words. The times are in `CUES` at the top of `scripts/chapter.gd`, and `tools/vo5.py` works them out. If a line is re-recorded, update its times too.
+
 `build_web.sh` rebuilds the browser version. See [CREDITS.md](CREDITS.md) for sources.
