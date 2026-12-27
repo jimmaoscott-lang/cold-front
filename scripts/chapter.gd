@@ -63,7 +63,7 @@ const QUIZ := [
 		"NATO was a promise to defend each other, so the Soviets would think twice."],
 ]
 # Seconds into each line when a key word is spoken. tools/vo5.py works these out. If a line is re-recorded, update it here.
-const CUES := {"b1": [8.57, 9.21, 10.04, 10.89], "b2": [0.35, 2.2, 4.26], "b3": [2.24, 2.72, 3.47, 4.5], "b4": [2.75, 3.54, 5.02, 5.69], "lv1": [0.9], "fl1": [0.63, 0.97, 1.5, 2.08], "e2": [1.28, 3.3, 5.21, 6.23], "l1": [5.11], "l2": [0.0, 2.8, 4.8]}
+const CUES := {"b1": [8.57, 9.21, 10.04, 10.89], "b2": [0.35, 2.2, 4.26], "b3": [2.24, 2.72, 3.47, 4.5], "b4": [2.75, 3.54, 5.02, 5.69], "lv1": [0.68], "fl1": [0.54, 0.82, 1.11, 1.75], "e2": [1.28, 3.3, 5.21, 6.23], "l1": [5.11], "l2": [0.0, 2.8, 4.8]}
 const COAL_GOAL := 5      # tons that count as "enough" in the street scene
 const FLOUR_GOAL := 2
 const MED_GOAL := 1

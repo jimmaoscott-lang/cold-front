@@ -3,7 +3,7 @@
 import subprocess,json,re,numpy as np,soundfile as sf
 from kokoro_onnx import Kokoro
 k=Kokoro('/root/dl/kokoro-v1.0.onnx','/root/dl/voices-v1.0.bin')
-V={'n':('bm_george',.95,.22),'a':('am_onyx',.92,.30),'p':('am_fenrir',.94,.28),'k':('af_sky',1.0,.22),'r':('am_michael',.99,.30)}   # voice, speed, pause between sentences
+V={'n':('bm_george',.95,.22),'a':('am_puck',.94,.30),'p':('am_fenrir',.94,.28),'k':('af_sky',1.0,.22),'r':('am_michael',.99,.30)}   # voice, speed, pause between sentences
 src={}
 exec(re.search(r"L=dict\(.*?\n\)",open('vo2.py').read(),re.S).group(0));src.update(L)
 for f in('vo3.py','vo4.py'):exec(re.search(r"L=dict\(.*\)\n",open(f).read()).group(0));src.update(L)
@@ -40,7 +40,7 @@ for n in keep:
         for c in CUE[n]:
             i=next(j for j,x in enumerate(S) if c in x);pre=S[i][:S[i].index(c)].rstrip(' ,:');q.append(round(off[i]+(trimlen(w,pre)-.05 if len(pre)>1 else 0)+lead,2))
         out[n]=q
-    f={'n':'highpass=f=70,loudnorm=I=-17:TP=-2','a':'highpass=f=70,aecho=0.8:0.6:28:0.14,loudnorm=I=-17:TP=-2','o':'highpass=f=140,lowpass=f=7000,loudnorm=I=-17:TP=-2','p':'highpass=f=180,lowpass=f=5500,acompressor=threshold=0.1:ratio=4,loudnorm=I=-16:TP=-2','k':'asetrate=24000*1.13,aresample=24000,atempo=0.90,highpass=f=150,aecho=0.8:0.5:60:0.18,loudnorm=I=-17:TP=-2',
+    f={'n':'highpass=f=70,loudnorm=I=-17:TP=-2','a':'highpass=f=70,loudnorm=I=-17:TP=-2','o':'highpass=f=140,lowpass=f=7000,loudnorm=I=-17:TP=-2','p':'highpass=f=180,lowpass=f=5500,acompressor=threshold=0.1:ratio=4,loudnorm=I=-16:TP=-2','k':'asetrate=24000*1.13,aresample=24000,atempo=0.90,highpass=f=150,aecho=0.8:0.5:60:0.18,loudnorm=I=-17:TP=-2',
        'r':'highpass=f=420,lowpass=f=2900,acompressor=threshold=0.05:ratio=9:makeup=3,volume=6dB,asoftclip=type=tanh,highpass=f=380,lowpass=f=3200,loudnorm=I=-17:TP=-2'}[w]
     if w=='r':
         subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}.wav','-af',f+',aresample=32000,adelay=120,apad=pad_dur=0.15','-ac','1','-ar','32000','/tmp/v.wav'],check=True);b,_=sf.read('/tmp/v.wav');z=np.random.default_rng(1).normal(size=len(b));from scipy.signal import butter,sosfilt;z=sosfilt(butter(2,[500,3000],'band',fs=32000,output='sos'),z);sf.write(f'vo/{n}_.wav',np.clip(b+z/z.std()*.006,-1,1),32000)
