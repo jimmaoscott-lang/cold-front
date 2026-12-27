@@ -10,10 +10,13 @@ for f in('vo3.py','vo4.py'):exec(re.search(r"L=dict\(.*\)\n",open(f).read()).gro
 for n,v,s,t in re.findall(r"\('(\w+)','(\w+)',([\d.]+),(?:'|\")(.*)(?:'|\")\),",open('vo.py').read()):
     if n[0]=='c':src[n]='p|'+t
     elif n[0]!='n' and n!='g2':src[n]='r|'+t
+import sys
+for n in('l1','l2','l3','r1'):src.pop(n)      # Mr. Scott's own recordings: never overwrite them
+src['k3']="p|It's against the rules, though. Mister Scott would have a fit. Your call."
 src['b1']='n|June twenty-fourth, nineteen forty-eight. World War Two is over. The winners have split Germany into four zones: American, British, French, and Soviet.'
 # words that trigger a highlight, in order
 CUE=dict(b1=['American, British','British, French','French, and','Soviet.'],b2=['Soviets control','Berlin sits','about a hundred'],b3=['Americans, British','British, and','French hold','western half'],b4=['every road','every rail','every canal','into West'],lv1=['the Soviets take'],
- fl1=['three air','air routes','into the city','each twenty'],l1=['ten tons'],l2=['Coal','Flour','Medicine'],e2=['twelve countries','An attack on one','attack on all','They called'])
+ fl1=['three air','air routes','into the city','each twenty'],e2=['twelve countries','An attack on one','attack on all','They called'])
 O='/home/claude/cold-front/audio/';R=24000;out={}
 SP={}
 def syn(w,t,s=None):
@@ -21,6 +24,7 @@ def syn(w,t,s=None):
     i=np.where(np.abs(a)>.012)[0];return a[max(0,i[0]-480):i[-1]+1400] if len(i) else a
 def trimlen(w,t):return len(syn(w,t))/R
 keep=[n for n in src if src[n][0] not in 'nq' or n=='b1' or n in CUE]
+if len(sys.argv)>1:keep=[n for n in keep if n in sys.argv[1:]]
 for n in keep:
     w,t=src[n].split('|',1);old=w=='n' and n!='b1'
     S=re.findall(r'[^.!?]+[.!?]+',t);S=[x.strip() for x in S];gap=V[w][2];parts=[];off=[];p=0
@@ -44,4 +48,4 @@ for n in keep:
         subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}.wav','-af',f+',aresample=32000,adelay=120,apad=pad_dur=0.15','-ac','1','-ar','32000','/tmp/v.wav'],check=True);b,_=sf.read('/tmp/v.wav');z=np.random.default_rng(1).normal(size=len(b));from scipy.signal import butter,sosfilt;z=sosfilt(butter(2,[500,3000],'band',fs=32000,output='sos'),z);sf.write(f'vo/{n}_.wav',np.clip(b+z/z.std()*.006,-1,1),32000)
     else:subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}.wav','-af',f,'-ar','32000','-ac','1',f'vo/{n}_.wav'],check=True)
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'vo/{n}_.wav','-c:a','libvorbis','-q:a','2.5',O+n+'.ogg'],check=True);print(n,round(sf.info(f'vo/{n}_.wav').duration,1),'speed',round(SP.get('now',1),2),end='; ')
-json.dump(out,open('cues.json','w'));print();print(json.dumps(out))
+len(sys.argv)>1 or json.dump(out,open('cues.json','w'));print();print(json.dumps(out))

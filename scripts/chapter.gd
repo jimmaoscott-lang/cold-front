@@ -18,9 +18,9 @@ const WORDS := {
 	"fl1": ["Advisor", "There are three air routes into the city, each 20 miles wide. The Soviets agreed to them in writing."],
 	"fl2": ["Advisor", "If they want to stop us, they will have to shoot first."],
 	"fl3": ["", "Truman chose to stay, and to do it without starting a war. The Berlin Airlift began."],
-	"l1": ["Captain Scott", "Captain Scott here. Welcome to Rhein-Main Air Base. Your plane carries 10 tons. You decide what goes on it."],
-	"l2": ["Captain Scott", "Coal for heat and power. Flour for bread. Medicine for the hospitals."],
-	"l3": ["Captain Scott", "That is 10 tons. Close her up and get in line."],
+	"l1": ["Mr. Scott", "Mr. Scott here. Welcome to Rhein-Main Air Base, Buccaneers. Your plane carries 10 tons. You decide what goes on it."],
+	"l2": ["Mr. Scott", "Coal is needed for heat and power. Flour for bread. Medicine for the hospitals."],
+	"l3": ["Mr. Scott", "That is 10 tons. Close her up and get in line."],
 	"l4": ["", "In the real airlift, about two thirds of the weight was coal."],
 	"v1": ["Co-pilot", "We're in the corridor. It's 20 miles wide, and the Soviets are watching. Keep us in the middle."],
 	"v7": ["Co-pilot", "There's a plane every three minutes, day and night. Miss your spot, and you mess up the whole line."],
@@ -35,13 +35,13 @@ const WORDS := {
 	"v6": ["Co-pilot", "There it is. Berlin."],
 	"k1": ["Co-pilot", "See those kids by the fence? They watch us land all day. They never beg."],
 	"k2": ["Co-pilot", "I've got some gum and candy bars. We could tie them to handkerchiefs, like little parachutes."],
-	"k3": ["Co-pilot", "It's against the rules, though. Captain Scott would have a fit. Your call."],
+	"k3": ["Co-pilot", "It's against the rules, though. Mr. Scott would have a fit. Your call."],
 	"k4": ["Co-pilot", "Wiggle the wings, so they know it's us!"],
 	"k5": ["Berlin child", "Look! Look! He's wiggling his wings!"],
 	"k6": ["", "You were not alone. A pilot named Gail Halvorsen did this first. His boss was angry, until the newspapers loved it."],
 	"k6b": ["", "You followed orders. But a pilot named Gail Halvorsen did it anyway. His boss was angry, until the newspapers loved it."],
 	"k7": ["", "Soon it was official. Crews dropped more than 20 tons of candy, and many Berliners began to see old enemies as friends."],
-	"r1": ["Captain Scott", "Good flying. Now put your name on that report and turn it in."],
+	"r1": ["Mr. Scott", "Great flying. Now put your name on that report and turn it in."],
 	"w1": ["", "Now it is November. Winter is coming, and so is the fog. The planes cannot stop."],
 	"s1": ["", "That night, your cargo goes to work."],
 	"sc1": ["", "Your coal keeps the power on. Windows light up across the neighborhood."],
@@ -63,7 +63,7 @@ const QUIZ := [
 		"NATO was a promise to defend each other, so the Soviets would think twice."],
 ]
 # Seconds into each line when a key word is spoken. tools/vo5.py works these out. If a line is re-recorded, update it here.
-const CUES := {"b1": [8.57, 9.21, 10.04, 10.89], "b2": [0.35, 2.2, 4.26], "b3": [2.24, 2.72, 3.47, 4.5], "b4": [2.75, 3.54, 5.02, 5.69], "lv1": [1.03], "fl1": [0.75, 1.04, 1.62, 2.4], "l1": [5.11], "l2": [0, 2.04, 3.63], "e2": [1.28, 3.3, 5.21, 6.23]}
+const CUES := {"b1": [8.57, 9.21, 10.04, 10.89], "b2": [0.35, 2.2, 4.26], "b3": [2.24, 2.72, 3.47, 4.5], "b4": [2.75, 3.54, 5.02, 5.69], "lv1": [1.03], "fl1": [0.75, 1.04, 1.62, 2.4], "l1": [5.11], "l2": [0.0, 2.8, 4.8], "e2": [1.28, 3.3, 5.21, 6.23]}
 const COAL_GOAL := 5      # tons that count as "enough" in the street scene
 const FLOUR_GOAL := 2
 const MED_GOAL := 1
@@ -799,7 +799,7 @@ func show_results() -> void:
 	skip_b.hide(); ptitle("Mission complete.  %d of %d questions correct" % [log_["score"], QUIZ.size()], 820.0)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); pbox.add_child(h); h.add_child(label("Your name:", 27, true)); var n := LineEdit.new(); n.custom_minimum_size = Vector2(380, 46); n.add_theme_font_override("font", f_m); n.add_theme_font_size_override("font_size", 26); n.max_length = 40; n.placeholder_text = "Type your name here"; n.add_theme_stylebox_override("normal", sbox(Color(0.90, 0.92, 0.95), 6, 9)); n.add_theme_stylebox_override("focus", sbox(Color(1, 1, 1), 6, 9)); n.add_theme_color_override("font_color", Color(0.06, 0.08, 0.12)); n.add_theme_color_override("font_placeholder_color", Color(0.35, 0.40, 0.48)); n.add_theme_color_override("caret_color", Color(0.06, 0.08, 0.12)); h.add_child(n)
 	var x := TextEdit.new(); x.text = report(""); x.editable = false; x.custom_minimum_size = Vector2(820, 262); x.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; x.add_theme_font_override("font", f_m); x.add_theme_font_size_override("font_size", 21); x.add_theme_color_override("font_readonly_color", Color(0.90, 0.93, 0.97)); x.add_theme_stylebox_override("read_only", sbox(Color(0.07, 0.10, 0.15), 6, 10)); pbox.add_child(x); n.text_changed.connect(func(s): x.text = report(s))
-	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 14); pbox.add_child(h2); var cs := label("Captain Scott: " + LINES["r1"][1], 27, true, Color(0.96, 0.80, 0.50)); pbox.add_child(cs); pbox.move_child(cs, 1); var b := button("Copy my results", true); h2.add_child(b); var msg := label("Then paste them into Google Classroom.", 25); h2.add_child(msg)
+	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 14); pbox.add_child(h2); var cs := label("Mr. Scott: " + LINES["r1"][1], 27, true, Color(0.96, 0.80, 0.50)); pbox.add_child(cs); pbox.move_child(cs, 1); var b := button("Copy my results", true); h2.add_child(b); var msg := label("Then paste them into Google Classroom.", 25); h2.add_child(msg)
 	b.pressed.connect(func(): DisplayServer.clipboard_set(x.text); msg.text = "Copied! Paste into Google Classroom. If that fails, select the text and press Ctrl+C."; msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; msg.custom_minimum_size.x = 540; play("chime"))
 	panel.show(); panel.reset_size(); part = "brief"; save(); part = "done"; mark("results"); voice.stream = load("res://audio/r1.ogg"); voice.play(); last_talk = t + voice.stream.get_length()
 
