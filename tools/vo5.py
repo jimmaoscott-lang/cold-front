@@ -3,7 +3,7 @@
 import subprocess,json,re,numpy as np,soundfile as sf
 from kokoro_onnx import Kokoro
 k=Kokoro('/root/dl/kokoro-v1.0.onnx','/root/dl/voices-v1.0.bin')
-V={'n':('bm_george',.95,.22),'a':('am_puck',.94,.30),'p':('am_fenrir',.94,.28),'k':('af_sky',1.0,.22),'r':('am_michael',.99,.30)}   # voice, speed, pause between sentences
+V={'n':('bm_george',.95,.22),'a':('am_puck+am_michael',.94,.30),'p':('am_fenrir',.94,.28),'k':('af_sky',1.0,.22),'r':('am_michael',.99,.30)}   # voice, speed, pause between sentences
 src={}
 exec(re.search(r"L=dict\(.*?\n\)",open('vo2.py').read(),re.S).group(0));src.update(L)
 for f in('vo3.py','vo4.py'):exec(re.search(r"L=dict\(.*\)\n",open(f).read()).group(0));src.update(L)
@@ -20,7 +20,9 @@ CUE=dict(b1=['American, British','British, French','French, and','Soviet.'],b2=[
 O='/home/claude/cold-front/audio/';R=24000;out={}
 SP={}
 def syn(w,t,s=None):
-    v,s0,_=V[w];s=s or SP.get('now',s0);a,r=k.create(t,voice=v,speed=s,lang='en-gb' if v[0]=='b' else 'en-us')
+    v,s0,_=V[w];s=s or SP.get('now',s0);lang='en-gb' if v[0]=='b' else 'en-us'
+    if '+' in v:v=sum(k.get_voice_style(q)*.5 for q in v.split('+')).astype(np.float32)   # even blend of two voices
+    a,r=k.create(t,voice=v,speed=s,lang=lang)
     i=np.where(np.abs(a)>.012)[0];return a[max(0,i[0]-480):i[-1]+1400] if len(i) else a
 def trimlen(w,t):return len(syn(w,t))/R
 keep=[n for n in src if src[n][0] not in 'nq' or n=='b1' or n in CUE]
